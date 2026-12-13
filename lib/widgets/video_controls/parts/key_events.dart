@@ -174,12 +174,6 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
   bool _handleGlobalKeyEvent(KeyEvent event) {
     if (!mounted) return false;
     if (ModalRoute.of(context)?.isCurrent != true) return false;
-    if (event.logicalKey == LogicalKeyboardKey.enter) {
-      debugPrint(
-        'POWERPLAY_TRACE global ${event.runtimeType} controls=$_showControls dismissed=$_skipButtonDismissed '
-        'surfaceFocus=${_focusNode.hasFocus} primary=${FocusManager.instance.primaryFocus?.debugLabel}',
-      );
-    }
 
     // Any actionable key (keyboard / dpad / controller) cancels an in-progress
     // auto-skip countdown. Non-consuming — we fall through so the key still

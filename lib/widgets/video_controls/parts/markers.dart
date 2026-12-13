@@ -245,10 +245,6 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
   );
 
   void _activateSkipMarker() {
-    debugPrint(
-      'POWERPLAY_TRACE activate visible=$_isSkipMarkerButtonVisible controls=$_showControls '
-      'dismissed=$_skipButtonDismissed primary=${FocusManager.instance.primaryFocus?.debugLabel}',
-    );
     if (!_isSkipMarkerButtonVisible) return;
     _cancelAutoSkipTimer();
     _performAutoSkip();

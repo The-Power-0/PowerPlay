@@ -582,6 +582,11 @@ void main() {
   group('the desktop skip binding', () {
     final introMarker = MediaMarker(id: 1, type: 'intro', startTimeOffset: 10000, endTimeOffset: 45000);
 
+    // These cases exercise the viewer-driven prompt. PowerPlay defaults new
+    // installs to automatic intro skipping, which would seek during the
+    // eight-second dismissal wait before the key under test is ever pressed.
+    setUp(() => settings.write(SettingsService.skipIntroMode, SkipMarkerMode.button));
+
     Future<void> showPromptUnderChrome(WidgetTester tester) async {
       player.emitPosition(const Duration(seconds: 15));
       await tester.pumpAndSettle();
