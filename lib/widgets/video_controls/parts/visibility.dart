@@ -376,7 +376,12 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
   /// surface itself focused — so the remote went dead under visible chrome.
   /// Park it on the surface, as the hide path and the vanishing skip button do.
   void _onChromeScopeFocusChanged() {
-    if (_chromeScopeNode.hasPrimaryFocus) _claimPlayerSurfaceFocus();
+    // Hidden chrome can transiently leave its retained scope primary while an
+    // ancestor deliberately takes focus. The hide path already parks focus on
+    // the surface, so only recover an emptied scope while chrome is visible;
+    // otherwise this listener can steal focus back and let a dismissed marker
+    // binding act on a key intended for the screen.
+    if (_showControls && _chromeScopeNode.hasPrimaryFocus) _claimPlayerSurfaceFocus();
   }
 
   bool _sheetIsOpen() => OverlaySheetController.maybeOf(context)?.isOpen ?? false;
