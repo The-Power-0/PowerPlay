@@ -636,6 +636,8 @@ void main() {
       expect(find.byType(SkipMarkerButton), findsNothing, reason: 'precondition: the prompt auto-dismissed');
       screenFocusNode.requestFocus();
       await tester.pump();
+      expect(focusLabel(), 'VideoPlayerScreen', reason: 'precondition: focus has drifted');
+      expect(chrome.controlsVisible, isFalse, reason: 'precondition: dismissed prompt remains under hidden chrome');
 
       await press(tester, LogicalKeyboardKey.enter);
 
