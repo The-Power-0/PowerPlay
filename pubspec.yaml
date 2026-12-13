@@ -1,7 +1,7 @@
 name: plezy
 description: "PowerPlay: a Plex client for Fire TV"
 publish_to: "none"
-version: 2.1.3+20103
+version: 2.2.0+20200
 
 environment:
   # Dart floor stays 3.12: freezed 3.x emits `final` constructor parameters,
@@ -162,6 +162,7 @@ flutter:
     - assets/plezy.png
     - assets/powerplay.png
     - assets/powerplay_splash.png
+    - assets/powerplay_av_sync.mp4
     - assets/plezy_adaptive_foreground.svg
     - assets/brand/powerlink-mark.svg
     - assets/plex_chevron.svg

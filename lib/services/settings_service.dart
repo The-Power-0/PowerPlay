@@ -658,6 +658,9 @@ class SettingsService extends BaseSharedPreferencesService {
   static const groupLibrariesByServer = BoolPref('group_libraries_by_server', defaultValue: true);
   static const sleepTimerDuration = IntPref('sleep_timer_duration', defaultValue: 30);
   static const audioSyncOffset = IntPref('audio_sync_offset');
+  // Device-specific A/V timing, separate from per-item sync corrections.
+  static const audioCalibrationMs = IntPref('audio_calibration_ms');
+  static const proLogicCalibrationMs = IntPref('pro_logic_calibration_ms');
   static const subtitleSyncOffset = IntPref('subtitle_sync_offset');
   static const subtitleSearchLanguage = NullableStringPref('subtitle_search_language');
   static const volume = DoublePref('volume', defaultValue: 100.0);
@@ -1629,6 +1632,8 @@ class SettingsService extends BaseSharedPreferencesService {
   /// per-device state plus user-authored player configuration, none of which
   /// should travel between installations.
   static final List<Pref<Object?>> _resetOnlyPrefs = [
+    audioCalibrationMs,
+    proLogicCalibrationMs,
     customDownloadPathType,
     mediaVersionPreferences,
     localLastPlayedAt,

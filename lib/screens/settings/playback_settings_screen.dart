@@ -24,6 +24,7 @@ import 'mpv_config_screen.dart';
 import 'settings_utils.dart';
 import 'subtitle_styling_screen.dart';
 import 'pro_logic_speaker_test_screen.dart';
+import 'audio_sync_calibration_screen.dart';
 
 class PlaybackSettingsScreen extends StatelessWidget {
   const PlaybackSettingsScreen({super.key});
@@ -112,7 +113,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
                   pref: SettingsService.proLogicMatrixEnabled,
                   icon: Symbols.surround_sound_rounded,
                   title: 'Pro Logic I matrix surround (experimental)',
-                  subtitle: 'Off by default. Encode 3–8 channel PCM into stereo Lt/Rt for an original Dolby Pro Logic receiver. Existing stereo is unchanged. Requires PCM audio output and disables encoded passthrough/tunneling during playback.',
+                  subtitle: 'Off by default. Encode 3–12 channel PCM into stereo Lt/Rt for an original Dolby Pro Logic receiver. Existing stereo is unchanged. Requires PCM audio output and disables encoded passthrough/tunneling during playback.',
                 ),
                 // Only a stereo fold mixes the center away; any fold can clip.
                 if (channelLimit == AudioChannelLimit.stereo) _downmixCenterBoostTile(),
@@ -122,8 +123,14 @@ class PlaybackSettingsScreen extends StatelessWidget {
             ),
 
             if (exoActive) SettingsGroup(
-              title: 'Speaker diagnostics',
+              title: 'Audio diagnostics',
               children: [
+                SettingNavigationTile(
+                  icon: Symbols.sync_rounded,
+                  title: 'Audio/video synchronization test',
+                  subtitle: 'Calibrate the current audio mode with a repeating flash and beep.',
+                  destinationBuilder: (_) => const AudioSyncCalibrationScreen(),
+                ),
                 SettingNavigationTile(
                   icon: Symbols.speaker_group_rounded,
                   title: 'Test Pro Logic speaker output',
