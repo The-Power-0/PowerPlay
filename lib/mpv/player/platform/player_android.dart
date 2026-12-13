@@ -19,6 +19,30 @@ class PlayerAndroid extends PlayerBase {
   bool _audioPassthroughEnabled = false;
   bool _downmixEnabled = false;
   bool _proLogicEnabled = false;
+  double _audioDelaySeconds = 0;
+  int? _calibrationPreviewMs;
+
+  /// A device calibration is additive to the ordinary item-level correction.
+  static double calibratedDelay(double itemSeconds, int deviceMs) =>
+      (itemSeconds + deviceMs.clamp(-1000, 1000) / 1000).clamp(-60.0, 60.0).toDouble();
+
+  double get _effectiveAudioDelay {
+    final pref = _proLogicEnabled ? SettingsService.proLogicCalibrationMs : SettingsService.audioCalibrationMs;
+    final int calibration = _calibrationPreviewMs ?? SettingsService.instance.read(pref);
+    return calibratedDelay(_audioDelaySeconds, calibration);
+  }
+
+  Future<void> _writeAudioDelay() async {
+    await invoke('setMpvProperty', {'name': 'audio-delay', 'value': _effectiveAudioDelay.toString()});
+  }
+
+  /// Used only by the isolated, offline timing test; never persists a value.
+  Future<void> setCalibrationPreview(int milliseconds) async {
+    _calibrationPreviewMs = milliseconds.clamp(-1000, 1000).toInt();
+    final requested = _calibrationPreviewMs;
+    await _applyWhenInitialized(_writeAudioDelay, () => _calibrationPreviewMs == requested);
+  }
+
   int _downmixCenterBoostDb = 0;
   bool _downmixNormalize = true;
   double? _requestedVolume;
@@ -125,6 +149,7 @@ class PlayerAndroid extends PlayerBase {
         'normalize': _downmixNormalize,
       });
       await invoke('setProLogicEnabled', {'enabled': _proLogicEnabled});
+      if (_effectiveAudioDelay != 0) await _writeAudioDelay();
       final pendingVolume = _requestedVolume;
       if (pendingVolume != null) {
         await invoke('setVolume', {'volume': pendingVolume});
@@ -298,6 +323,12 @@ class PlayerAndroid extends PlayerBase {
       case 'volume':
         await setVolume(double.tryParse(value) ?? 100);
         break;
+      case 'audio-delay':
+        final seconds = double.tryParse(value) ?? 0.0;
+        _audioDelaySeconds = seconds.isFinite ? seconds : 0.0;
+        final requested = _audioDelaySeconds;
+        await _applyWhenInitialized(_writeAudioDelay, () => _audioDelaySeconds == requested);
+        break;
       case 'speed':
         await setRate(double.tryParse(value) ?? 1.0);
         break;
@@ -379,7 +410,10 @@ class PlayerAndroid extends PlayerBase {
     if (disposed) return;
     _proLogicEnabled = enabled;
     await _applyWhenInitialized(
-      () => invoke('setProLogicEnabled', {'enabled': enabled}),
+      () async {
+        await invoke('setProLogicEnabled', {'enabled': enabled});
+        await _writeAudioDelay();
+      },
       () => _proLogicEnabled == enabled,
     );
   }
@@ -402,6 +436,8 @@ class PlayerAndroid extends PlayerBase {
         return state.playing ? 'no' : 'yes';
       case 'volume':
         return state.volume.toString();
+      case 'audio-delay':
+        return _effectiveAudioDelay.toString();
       case 'speed':
         return state.rate.toString();
       case 'time-pos':

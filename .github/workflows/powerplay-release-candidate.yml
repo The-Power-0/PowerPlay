@@ -99,6 +99,9 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
+          flutter test test/services/audio_calibration_test.dart test/widgets/video_controls_select_key_test.dart test/profiles/active_profile_binder_test.dart test/services/multi_server_manager_test.dart test/utils/failover_http_client_test.dart test/mixins/paginated_item_loader_test.dart test/widgets/optimized_media_image_test.dart test/focus/covered_route_focus_boundary_test.dart
+          flutter analyze --no-pub lib/screens/settings/audio_sync_calibration_screen.dart lib/mpv/player/platform/player_android.dart
+          python scripts/check_firetv_no_mpv_source.py
           flutter test test/providers/fire_tv_library_defaults_test.dart test/providers/hidden_libraries_provider_test.dart test/providers/libraries_provider_test.dart test/utils/platform_detector_test.dart test/widgets/library_management_sheet_test.dart test/navigation/profile_session_screen_test.dart test/services/storage_service_test.dart
           flutter test test/services/powerplay_defaults_test.dart test/services/settings_service_test.dart test/services/settings_export_service_test.dart
           flutter test test/theme/powerplay_curated_palette_test.dart test/theme/mono_theme_test.dart test/providers/theme_provider_test.dart test/startup_bootstrap_test.dart
@@ -142,6 +145,9 @@ jobs:
           set -euo pipefail
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
           ( cd android && ./gradlew :app:testDebugUnitTest \
+            --tests 'com.edde746.plezy.exoplayer.DvBitstreamSanitizerTest' \
+            --tests 'com.edde746.plezy.shared.DisplayModeSelectorTest' \
+            --tests 'com.edde746.plezy.ModifierScanCodeTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicDecoderChannelPolicyTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicAudioProcessorTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicMatrixEncoderTest' \

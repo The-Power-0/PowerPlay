@@ -49,7 +49,7 @@ adb install -r PowerPlay-vX.Y.Z.apk
 
 A matching signing certificate permits an update in place. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the existing app was signed with a different key. Reinstallation may require uninstalling the previous package, **which deletes its local app data**; back up what you need first.
 
-**Current milestone:** [PowerPlay 2.0.2](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.0.2) and [PowerLink 1.0.0](https://github.com/The-Power-0/PowerLink/releases/tag/v1.0.0) share a refreshed visual identity while preserving PowerShuffle, paired devices, and queue compatibility.
+**Playback reliability:** PowerPlay 2.2.0 includes selected Plezy playback and navigation fixes and an offline audio/video calibration test. Existing PowerLink pairing, queue compatibility, and PowerShuffle history are preserved.
 
 </details>
 
@@ -60,6 +60,7 @@ A matching signing certificate permits an update in place. If Android reports `I
 | **Plex-first playback** | Movies and TV shows with Fire TV-focused navigation and ExoPlayer / Media3 playback. |
 | **PowerShuffle** | Per-show intelligent randomization with completion history, two skip choices, and automatic cycle rollover. |
 | **PowerLink** | Transfer the active episode, position and queue between paired Fire Sticks, with compatible HD/4K matching. |
+| **Audio calibration** | Built-in flash-and-tone timing test with separate standard PCM and Pro Logic device offsets. |
 | **Fire TV performance** | Tuning for startup, artwork loading, network activity, memory use and D-pad responsiveness. |
 | **Hardware-aware libraries** | Recognized 1080p-only devices hide libraries ending in `[4K]` by default; 4K-capable devices keep them visible even in a 1080p HDMI mode. |
 | **Ten themes** | Curated palettes, including multicolor Aurora and Synthwave, with Light, Dark, System and OLED appearance options. |
