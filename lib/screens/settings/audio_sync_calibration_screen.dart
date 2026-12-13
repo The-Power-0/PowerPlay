@@ -76,10 +76,12 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
       await player.seek(Duration.zero);
       if (mounted) await player.play();
     } catch (error) {
-      if (mounted) setState(() {
-        _error = 'Could not repeat test: $error';
-        _ready = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = 'Could not repeat test: $error';
+          _ready = false;
+        });
+      }
     }
   }
 
