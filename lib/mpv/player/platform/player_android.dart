@@ -28,7 +28,7 @@ class PlayerAndroid extends PlayerBase {
 
   double get _effectiveAudioDelay {
     final pref = _proLogicEnabled ? SettingsService.proLogicCalibrationMs : SettingsService.audioCalibrationMs;
-    final calibration = _calibrationPreviewMs ?? SettingsService.instance.read(pref);
+    final int calibration = _calibrationPreviewMs ?? SettingsService.instance.read(pref);
     return calibratedDelay(_audioDelaySeconds, calibration);
   }
 
@@ -437,11 +437,7 @@ class PlayerAndroid extends PlayerBase {
       case 'volume':
         return state.volume.toString();
       case 'audio-delay':
-        final seconds = double.tryParse(value) ?? 0.0;
-        _audioDelaySeconds = seconds.isFinite ? seconds : 0.0;
-        final requested = _audioDelaySeconds;
-        await _applyWhenInitialized(_writeAudioDelay, () => _audioDelaySeconds == requested);
-        break;
+        return _effectiveAudioDelay.toString();
       case 'speed':
         return state.rate.toString();
       case 'time-pos':
