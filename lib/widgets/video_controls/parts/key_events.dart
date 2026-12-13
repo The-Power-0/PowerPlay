@@ -367,7 +367,11 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
       return consumeToPreventLeak ? KeyEventResult.handled : KeyEventResult.ignored;
     }
 
-    final result = _dispatchShortcut(event, onSkipMarker: _performAutoSkip);
+    // A shortcut routed through the surface must obey the same visibility
+    // gate as the global fallback. Focus can legitimately return here after a
+    // prompt auto-dismisses; dispatching `_performAutoSkip` directly would
+    // still seek to the marker end even though there is no prompt to activate.
+    final result = _dispatchShortcut(event, onSkipMarker: _activateSkipMarker);
     if (!consumeToPreventLeak) return result;
     return result == KeyEventResult.ignored ? KeyEventResult.handled : result;
   }
