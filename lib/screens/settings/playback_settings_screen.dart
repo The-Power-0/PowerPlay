@@ -128,7 +128,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 SettingNavigationTile(
                   icon: Symbols.sync_rounded,
                   title: 'Audio/video synchronization test',
-                  subtitle: 'Calibrate the current audio mode with a repeating flash and beep.',
+                  subtitle: 'Match a moving timing ruler to a sustained tone; compare saved and tuned offsets.',
                   destinationBuilder: (_) => const AudioSyncCalibrationScreen(),
                 ),
                 SettingNavigationTile(

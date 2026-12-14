@@ -99,8 +99,12 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          flutter test test/services/audio_calibration_test.dart test/widgets/video_controls_select_key_test.dart test/profiles/active_profile_binder_test.dart test/services/multi_server_manager_test.dart test/utils/failover_http_client_test.dart test/mixins/paginated_item_loader_test.dart test/widgets/optimized_media_image_test.dart test/focus/covered_route_focus_boundary_test.dart
-          flutter analyze --no-pub lib/screens/settings/audio_sync_calibration_screen.dart lib/mpv/player/platform/player_android.dart
+          flutter test test/services/audio_calibration_test.dart test/services/audio_calibration_session_test.dart test/widgets/video_controls_select_key_test.dart test/profiles/active_profile_binder_test.dart test/services/multi_server_manager_test.dart test/utils/failover_http_client_test.dart test/mixins/paginated_item_loader_test.dart test/widgets/optimized_media_image_test.dart test/focus/covered_route_focus_boundary_test.dart
+          flutter analyze --no-pub lib/screens/settings/audio_sync_calibration_screen.dart lib/services/audio_calibration_session.dart lib/mpv/player/platform/player_android.dart
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          python3 scripts/check_av_sync_sample.py
           python scripts/check_firetv_no_mpv_source.py
           flutter test test/providers/fire_tv_library_defaults_test.dart test/providers/hidden_libraries_provider_test.dart test/providers/libraries_provider_test.dart test/utils/platform_detector_test.dart test/widgets/library_management_sheet_test.dart test/navigation/profile_session_screen_test.dart test/services/storage_service_test.dart
           flutter test test/services/powerplay_defaults_test.dart test/services/settings_service_test.dart test/services/settings_export_service_test.dart
@@ -206,7 +210,7 @@ jobs:
           import os
           with ZipFile(f"PowerPlay-v{os.environ['RELEASE_VERSION']}-rc1.apk") as a:
               ns = a.namelist()
-              for filename in ('powerplay.png','powerplay_splash.png'):
+              for filename in ('powerplay.png','powerplay_splash.png','powerplay_av_sync.mp4'):
                   expected=Path('..') / 'assets' / filename
                   actual=f'assets/flutter_assets/assets/{filename}'
                   assert a.read(actual) == expected.read_bytes(), filename
