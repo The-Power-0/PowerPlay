@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../../mpv/mpv.dart';
 import '../../mpv/player/platform/player_android.dart';
+import '../../services/audio_calibration_session.dart';
 import '../../services/settings_service.dart';
 
-/// An offline A/V timing sample played by the same Media3 backend as movies.
-/// A short simultaneous pulse and flash repeat every two seconds. The 5.1
-/// audio also exercises the production matrix when that mode is selected.
+/// Offline, encoded timing ruler and sustained tone played through the same
+/// Media3 audio/video path as movies. The 5.1 AAC source exercises the matrix.
 class AudioSyncCalibrationScreen extends StatefulWidget {
   const AudioSyncCalibrationScreen({super.key});
 
@@ -22,30 +22,35 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   final _settings = SettingsService.instance;
   late final bool _matrix = _settings.read(SettingsService.proLogicMatrixEnabled);
   late final _pref = _matrix ? SettingsService.proLogicCalibrationMs : SettingsService.audioCalibrationMs;
-  late int _offset = _settings.read(_pref).clamp(-1000, 1000).toInt();
+  late final _session = AudioCalibrationSession(_settings.read(_pref));
+  late final Future<void> _startup;
   PlayerAndroid? _player;
   Directory? _temp;
   StreamSubscription<bool>? _completed;
   StreamSubscription<PlayerError>? _errors;
+  Future<void>? _previewTask;
+  Future<void>? _repeatTask;
+  int? _appliedMs;
   bool _ready = false;
-  bool _busy = false;
+  bool _applying = false;
+  bool _saving = false;
+  bool _repeating = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_start());
+    _startup = _start();
+    unawaited(_startup);
   }
 
   Future<void> _start() async {
     try {
       final bytes = await rootBundle.load('assets/powerplay_av_sync.mp4');
+      if (!mounted) return;
       final temp = await Directory.systemTemp.createTemp('powerplay-sync-');
-      if (!mounted) {
-        await temp.delete(recursive: true);
-        return;
-      }
       _temp = temp;
+      if (!mounted) return;
       final file = await File('${temp.path}/sync.mp4').writeAsBytes(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
       );
@@ -53,25 +58,40 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
       final player = PlayerAndroid();
       _player = player;
       _errors = player.streams.error.listen((error) {
-        if (mounted) setState(() { _error = error.message; _ready = false; });
+        if (mounted) {
+          setState(() {
+            _error = error.message;
+            _ready = false;
+          });
+        }
       });
       _completed = player.streams.completed.listen((ended) {
-        if (ended && mounted && _ready) unawaited(_repeat(player));
+        if (ended && mounted && _ready && !_repeating && !_saving) {
+          final task = _repeat(player);
+          _repeatTask = task;
+          unawaited(task);
+        }
       });
       setState(() {});
       await player.setAudioPassthrough(false);
       await player.setProLogicEnabled(_matrix);
       await player.setVolume(50);
-      await player.setCalibrationPreview(_offset);
+      await player.setCalibrationPreview(_session.previewMs);
       if (!mounted) return;
       await player.open(Media(file.uri.toString()));
-      if (mounted && _error == null) setState(() => _ready = true);
+      if (mounted && _error == null) {
+        setState(() {
+          _appliedMs = _session.previewMs;
+          _ready = true;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = 'Could not start timing test: $error');
     }
   }
 
   Future<void> _repeat(PlayerAndroid player) async {
+    _repeating = true;
     try {
       await player.seek(Duration.zero);
       if (mounted) await player.play();
@@ -82,31 +102,64 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
           _ready = false;
         });
       }
+    } finally {
+      _repeating = false;
     }
   }
 
-  Future<void> _adjust(int value) async {
-    if (!_ready || _busy) return;
-    final next = value.clamp(-1000, 1000).toInt();
-    setState(() => _busy = true);
+  // Keep D-pad focus on the selected control while native writes are in
+  // flight. Serialize writes, coalesce rapid presses, and only save once the
+  // selected preview has actually been applied.
+  void _change(VoidCallback change) {
+    if (!_ready || _saving) return;
+    setState(() {
+      change();
+      _error = null;
+    });
+    if (_applying || _appliedMs == _session.previewMs) return;
+    final task = _drainPreview();
+    _previewTask = task;
+    unawaited(task);
+  }
+
+  Future<void> _drainPreview() async {
+    setState(() => _applying = true);
     try {
-      await _player!.setCalibrationPreview(next);
-      if (mounted) setState(() { _offset = next; _error = null; });
+      while (mounted && _ready && _appliedMs != _session.previewMs) {
+        final next = _session.previewMs;
+        await _player!.setCalibrationPreview(next);
+        if (!mounted) return;
+        setState(() => _appliedMs = next);
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Could not update timing: $error');
+      if (mounted) {
+        setState(() {
+          _appliedMs = null;
+          _error = 'Could not update timing. Adjust again to retry: $error';
+        });
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _applying = false);
     }
   }
+
+  bool get _canSave =>
+      _ready && !_saving && !_applying && !_session.comparing &&
+      _appliedMs == _session.tunedMs;
 
   Future<void> _save() async {
-    if (!_ready || _busy) return;
-    setState(() => _busy = true);
+    if (!_canSave) return;
+    setState(() => _saving = true);
     try {
-      await _settings.write(_pref, _offset);
+      await _settings.write(_pref, _session.tunedMs);
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) setState(() { _error = 'Could not save timing: $error'; _busy = false; });
+      if (mounted) {
+        setState(() {
+          _error = 'Could not save timing: $error';
+          _saving = false;
+        });
+      }
     }
   }
 
@@ -117,53 +170,123 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   }
 
   Future<void> _cleanup() async {
+    // Startup may still be copying the asset or opening the player. Let it
+    // observe unmount before releasing its resources; never delete mid-copy.
+    await _startup;
     await _completed?.cancel();
     await _errors?.cancel();
-    await _player?.dispose();
-    final temp = _temp;
-    if (temp != null && await temp.exists()) await temp.delete(recursive: true);
+    await _previewTask;
+    await _repeatTask;
+    try {
+      await _player?.dispose();
+    } finally {
+      final temp = _temp;
+      if (temp != null && await temp.exists()) await temp.delete(recursive: true);
+    }
   }
+
+  String _signed(int ms) => ms > 0 ? '+$ms ms' : '$ms ms';
 
   @override
   Widget build(BuildContext context) {
     final player = _player;
-    final enabled = _ready && !_busy;
+    final enabled = _ready && !_saving;
+    final theme = Theme.of(context);
+    final preview = _session.previewMs;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Audio/video synchronization')),
-      body: Column(
-        children: [
-          Expanded(child: player == null ? const Center(child: CircularProgressIndicator()) : Video(player: player)),
-          ColoredBox(
-            color: Theme.of(context).colorScheme.surface,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_matrix ? 'Pro Logic enabled · 5.1 test' : 'Standard PCM · 5.1 test'),
-                  const Text('Adjust until the flash and beep coincide. Positive values delay audio relative to video; negative values advance it.'),
-                  Text('$_offset ms', style: Theme.of(context).textTheme.headlineSmall),
-                  if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: player == null
+                  ? Center(
+                      child: _error == null
+                          ? const CircularProgressIndicator()
+                          : const Text('Timing test unavailable'),
+                    )
+                  : Video(player: player),
+            ),
+            ColoredBox(
+              color: theme.colorScheme.surface,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.62),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Column(
                     children: [
-                      OutlinedButton(onPressed: enabled ? () => _adjust(_offset - 50) : null, child: const Text('−50 ms')),
-                      OutlinedButton(onPressed: enabled ? () => _adjust(_offset - 10) : null, child: const Text('−10 ms')),
-                      OutlinedButton(onPressed: enabled ? () => _adjust(0) : null, child: const Text('Reset')),
-                      OutlinedButton(onPressed: enabled ? () => _adjust(_offset + 10) : null, child: const Text('+10 ms')),
-                      OutlinedButton(onPressed: enabled ? () => _adjust(_offset + 50) : null, child: const Text('+50 ms')),
-                      FilledButton(onPressed: enabled ? _save : null, child: const Text('Save calibration')),
+                      Text(
+                        '${_matrix ? 'Pro Logic' : 'Standard PCM'} · ${_session.comparing ? 'Saved' : 'Tuned'}: ${_signed(preview)}'
+                        '${_applying ? ' · Applying…' : ''}',
+                        style: theme.textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                      const Text(
+                        'Hear tone before 0? Delay audio (+). After 0? Advance audio (−). '
+                        'Check the next two sweeps after each change.',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_error != null)
+                        Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton(
+                            onPressed: enabled ? () => _change(() => _session.adjustBy(-50)) : null,
+                            child: const Text('Earlier −50'),
+                          ),
+                          OutlinedButton(
+                            autofocus: true,
+                            onPressed: enabled ? () => _change(() => _session.adjustBy(-10)) : null,
+                            child: const Text('Earlier −10'),
+                          ),
+                          OutlinedButton(
+                            onPressed: enabled ? () => _change(() => _session.adjustBy(10)) : null,
+                            child: const Text('Later +10'),
+                          ),
+                          OutlinedButton(
+                            onPressed: enabled ? () => _change(() => _session.adjustBy(50)) : null,
+                            child: const Text('Later +50'),
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton(
+                            onPressed: enabled ? () => _change(_session.reset) : null,
+                            child: const Text('Reset to 0'),
+                          ),
+                          OutlinedButton(
+                            onPressed: enabled ? () => _change(_session.toggleComparison) : null,
+                            child: Text(
+                              _session.comparing ? 'Return to tuned (${_signed(_session.tunedMs)})'
+                                  : 'Compare saved (${_signed(_session.savedMs)})',
+                            ),
+                          ),
+                          FilledButton(
+                            onPressed: _canSave ? _save : null,
+                            child: const Text('Save calibration'),
+                          ),
+                        ],
+                      ),
+                      const Text(
+                        'Back cancels. Saved offsets apply to this device and audio mode; per-title offsets remain separate.',
+                        textAlign: TextAlign.center,
+                      ),
                     ],
                   ),
-                  const Text('Applies on this device in the current audio mode. Back cancels; per-title offsets remain separate.'),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

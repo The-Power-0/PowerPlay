@@ -4,7 +4,7 @@
 
 # PowerPlay
 
-**Plex on Fire TV, built around the remote — with smart shuffle, seamless handoffs, and Home Assistant control.**
+**Plex on Fire TV, built around the remote — with smart shuffle, room-to-room playback, audio calibration, and Home Assistant control.**
 
 [![Latest release](https://img.shields.io/badge/Download-Latest%20APK-7C3AED?style=for-the-badge&logo=github&logoColor=white)](https://github.com/The-Power-0/PowerPlay/releases/latest)
 [![PowerShuffle](https://img.shields.io/badge/Feature-PowerShuffle-6D28D9?style=for-the-badge)](#powershuffle)
@@ -13,7 +13,7 @@
 
 *An independently maintained, GPL-3.0-licensed fork of [Plezy](https://github.com/edde746/plezy). Not affiliated with Plex, Plezy, or Amazon.*
 
-[Download](#download) · [Features](#features) · [PowerShuffle](#powershuffle) · [PowerLink](#powerlink--room-to-room-playback) · [Setup & compatibility](#compatibility)
+[Download](#download) · [Features](#features) · [PowerShuffle](#powershuffle) · [PowerLink](#powerlink--room-to-room-playback) · [Audio & sync](#audio--av-synchronization) · [Setup & compatibility](#compatibility)
 
 </div>
 
@@ -29,6 +29,7 @@ PowerPlay is the **Fire TV Plex player**. [PowerLink](https://github.com/The-Pow
 | Shuffle a show's episodes intelligently | [PowerShuffle](#powershuffle) + the PowerLink integration. |
 | Move a playing queue to another room | [PowerLink handoffs](#powerlink--room-to-room-playback). |
 | Trigger playback from Home Assistant | [Automation reference](#home-assistant--automations). |
+| Fix lip sync or use a legacy surround receiver | [Audio and A/V synchronization](#audio--av-synchronization). |
 
 ## Download
 
@@ -49,7 +50,7 @@ adb install -r PowerPlay-vX.Y.Z.apk
 
 A matching signing certificate permits an update in place. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the existing app was signed with a different key. Reinstallation may require uninstalling the previous package, **which deletes its local app data**; back up what you need first.
 
-**Playback reliability:** PowerPlay 2.2.0 includes selected Plezy playback and navigation fixes and an offline audio/video calibration test. Existing PowerLink pairing, queue compatibility, and PowerShuffle history are preserved.
+**PowerPlay 2.2.1:** A redesigned offline A/V calibration test uses a continuous timing ruler, a sustained tone and A/B comparison. It builds on the playback, HDR, refresh-rate and navigation improvements in 2.2.0. Existing PowerLink pairing, queue compatibility, PowerShuffle history and previously saved audio offsets are preserved.
 
 </details>
 
@@ -60,7 +61,8 @@ A matching signing certificate permits an update in place. If Android reports `I
 | **Plex-first playback** | Movies and TV shows with Fire TV-focused navigation and ExoPlayer / Media3 playback. |
 | **PowerShuffle** | Per-show intelligent randomization with completion history, two skip choices, and automatic cycle rollover. |
 | **PowerLink** | Transfer the active episode, position and queue between paired Fire Sticks, with compatible HD/4K matching. |
-| **Audio calibration** | Built-in flash-and-tone timing test with separate standard PCM and Pro Logic device offsets. |
+| **Audio calibration** | Continuous 60 fps timing ruler, sustained tone, live ±10/50 ms adjustment and saved-versus-tuned A/B comparison. Separate standard PCM and Pro Logic device offsets. |
+| **Legacy surround** | Experimental opt-in Pro Logic I-compatible stereo Lt/Rt matrix for decodable multichannel PCM, with speaker tests and performance diagnostics. |
 | **Fire TV performance** | Tuning for startup, artwork loading, network activity, memory use and D-pad responsiveness. |
 | **Hardware-aware libraries** | Recognized 1080p-only devices hide libraries ending in `[4K]` by default; 4K-capable devices keep them visible even in a 1080p HDMI mode. |
 | **Ten themes** | Curated palettes, including multicolor Aurora and Synthwave, with Light, Dark, System and OLED appearance options. |
@@ -133,6 +135,39 @@ PowerShuffle sessions also travel through PowerLink, preserving their cycle and 
 
 </details>
 
+## Audio & A/V synchronization
+
+### Calibrate lip sync with the timing ruler (2.2.1+)
+
+Use **Settings → Video Playback → Audio diagnostics → Audio/video synchronization test**. No internet connection, Plex server, microphone, or Home Assistant is required.
+
+A continuous gold marker moves across a scale marked in 100 ms intervals. The audio tone **starts at 0 ms and lasts 300 ms**; its end aligns with the right edge of the green area. You can follow the marker before, during and after the tone instead of trying to catch a momentary flash.
+
+| What you hear | What to do |
+| --- | --- |
+| The tone starts before the marker crosses zero | Select **Later +50** or **Later +10** to delay the audio. |
+| The tone starts after the marker crosses zero | Select **Earlier −50** or **Earlier −10** to advance the audio. |
+| The tone starts at zero and ends at the green area's right edge | Use **Compare saved** to A/B check your improvement; return to tuned, then **Save calibration**. |
+
+1. Turn on the television, soundbar or receiver and select the sound/output mode you actually use. Keep the volume comfortable.
+2. Start with coarse 50 ms corrections, then refine with 10 ms steps. Watch at least two full sweeps after each change to allow playback to settle. For example, if the tone starts around +100 ms on the ruler, try **Earlier −50** twice.
+3. Compare the current tuning to the original saved offset without losing your work. **Reset to 0** previews zero; **Back** leaves the saved setting unchanged.
+4. Save when both ends of the tone line up as closely as you can perceive. Repeat on each Fire TV and for each audio mode that you use.
+
+Standard PCM and Pro Logic have separate device-local corrections (−1000 to +1000 ms). Toggle the Pro Logic playback setting before opening the calibration screen to tune the other mode. Per-title corrections remain separate and are added to the active device offset; reset old per-title corrections if they compensate for the same device latency.
+
+The 60 fps H.264 / 5.1 AAC sample plays through PowerPlay's real Media3 audio/video pipeline, including matrix processing when enabled. The marker is encoded with the tone rather than animated with a separate UI timer. No microphone or automatic measurement is used: the 10 ms adjustment step is not a claim of 10 ms perceptual or hardware accuracy. Other codecs, passthrough, HDR/refresh-rate modes and changes to the HDMI or sound system may introduce different latency. Verify with real dialogue after calibrating.
+
+### Pro Logic I-compatible matrix surround (experimental)
+
+For legacy receivers that decode original Dolby Pro Logic, enable **Settings → Video Playback → Audio → Pro Logic I matrix surround (experimental)**. Disabled by default, it converts supported decoded multichannel PCM into a stereo Lt/Rt signal in real time. Ordinary stereo and already matrix-encoded stereo are left unchanged. It works with supported decoder formats such as AC3/E-AC3, DTS/DTS-HD, TrueHD, AAC and others when a usable PCM layout is available; a bundled FFmpeg audio decoder may be used if the hardware decoder collapses channels.
+
+- Use stereo PCM output on the Fire TV and display, and select the receiver's Pro Logic decoding mode. An optical PCM stereo DAC may be useful for an analog receiver.
+- In **Audio diagnostics → Test Pro Logic speaker output**, verify front left, center, front right and shared mono rear steering at modest volume. The test works even if the playback preference is off.
+- The player's performance overlay reports actual PCM input/output channel counts, matrix activity, processed buffers, audio underruns and processing cost. “Active – Lt/Rt” confirms in-app encoding, not downstream speaker steering.
+
+This is an independent, experimental implementation, not Dolby-certified. Original Pro Logic reconstructs a shared mono surround, not discrete 5.1/7.1, LFE or object-based Atmos/DTS:X. Unusual source layouts and decoder/output compatibility can vary. When the source is stereo, the existing signal is preserved. See [2.1.3 release details](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.3) for decoder and layout limits.
+
 ## Home Assistant & automations
 
 PowerPlay responds to Android VIEW intents using its own URI scheme. A controller can target the Fire Stick that should receive a normal Plex playback request.
@@ -165,7 +200,9 @@ PowerPlay targets **Fire OS 7/8** and uses **ExoPlayer / Media3**. PowerShuffle 
 | Target hardware | Amazon Fire TV / Fire TV Stick |
 | Fire OS | 7 and 8 |
 | Release APK | Signed `armeabi-v7a` (32-bit ARM) |
-| Video | ExoPlayer / Media3 with bundled codec support |
+| Video | ExoPlayer / Media3 with bundled codec support; no MPV runtime in the Fire TV APK |
+| Audio | Decoded PCM, available passthrough, optional experimental Pro Logic I-compatible matrix |
+| Audio/video calibration | Local per-device and per-audio-mode timing offset; 60 fps timing ruler on 2.2.1+ |
 | App ID | `com.power.powerplay` |
 | Deep link scheme | `powerplay://` |
 | PowerShuffle companion | PowerLink 0.3.0 or later in Home Assistant |
@@ -183,7 +220,7 @@ PowerPlay began as a Plezy fork for remote-friendly Plex playback, then grew int
 
 PowerPlay started with a simple goal: let Home Assistant start a Plex show's **continuous shuffle on a Fire Stick** without navigating the app by hand.
 
-That experiment grew into an independent Fire TV client. The original Plezy fork was refined for movies and television, responsive D-pad controls, predictable startup and playback, and lighter background work. The Fire TV edition uses **ExoPlayer / Media3** rather than the former MPV runtime, and keeps its own application ID (`com.power.powerplay`) and `powerplay://` deep links so it can coexist with Plezy.
+That experiment grew into an independent Fire TV client. The original Plezy fork was refined for movies and television, responsive D-pad controls, predictable startup and playback, and lighter background work. Audio diagnostics, device-specific A/V calibration and opt-in legacy surround support help adapt playback to different home-theater chains. The Fire TV edition uses **ExoPlayer / Media3** rather than the former MPV runtime, and keeps its own application ID (`com.power.powerplay`) and `powerplay://` deep links so it can coexist with Plezy.
 
 Today PowerPlay brings together three things: a focused Plex viewing experience, **PowerShuffle** for episode rotation without unwanted repeats, and **PowerLink** for moving a playing queue between rooms. Upstream Plezy fixes are evaluated selectively rather than incorporated automatically.
 
@@ -200,7 +237,13 @@ PowerPlay versions begin with the independent 1.0.0 rebrand. Pre-1.0 Plezy-based
 
 | Version | Milestone |
 | --- | --- |
-| **[2.0.2](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.0.2)** | **Production artwork:** full-detail approved v10 SVG across launchers, all 23 icon styles, splash, TV banners and README, with lossless raster exports. |
+| **[2.2.1](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.1)** | **A/V calibration redesign:** timing ruler, sustained tone, directional corrections, saved/tuned A/B comparison and safer rapid preview updates. |
+| [2.2.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.0) | Selective Plezy HDR/refresh-rate, navigation, Plex reliability and profile fixes; initial device-local standard/Pro Logic sync calibration. |
+| [2.1.3](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.3) | Broader multichannel PCM and decoder recovery for the Pro Logic matrix; support up to 12 input channels. |
+| [2.1.2](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.2) | Preserve AC3/E-AC3 decoder channels with bundled FFmpeg fallback for opted-in matrix processing. |
+| [2.1.1](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.1) | Actual matrix activity, PCM channel counts and processing diagnostics in the player overlay. |
+| [2.1.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.0) | Experimental opt-in Pro Logic I-compatible Lt/Rt matrix and individual speaker test. |
+| [2.0.2](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.0.2) | **Production artwork:** full-detail approved v10 SVG across launchers, all 23 icon styles, splash, TV banners and README, with lossless raster exports. |
 | [2.0.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.0.0) | **Visual rebrand:** blue-purple equilateral play glyph, fresh Fire TV launcher/splash and 23 updated alternate icons, localized PowerPlay labels and companion PowerLink identity. |
 | [1.4.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v1.4.0) | **PowerShuffle**: per-profile show rotations, two skip durations, completion tracking, automatic cycle rollover, Home Assistant management and handoff continuity. Companion: PowerLink 0.3.0. |
 | [1.3.10](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v1.3.10) | Holds the destination screen awake while a PowerLink queue and first video frame initialize. |
