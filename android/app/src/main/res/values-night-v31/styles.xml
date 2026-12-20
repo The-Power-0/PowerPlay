@@ -41,4 +41,16 @@
         <item name="android:defaultFocusHighlightEnabled">false</item>
         <item name="android:colorControlHighlight">@android:color/transparent</item>
     </style>
+    <style name="SplashTheme.ChristmasDark" parent="@style/SplashTheme.Dark">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_christmas</item>
+    </style>
+    <style name="SplashTheme.ChristmasOled" parent="@style/SplashTheme.Oled">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_christmas</item>
+    </style>
+    <style name="SplashTheme.ChristmasLight" parent="@style/SplashTheme.Light">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_christmas</item>
+    </style>
+    <style name="SplashTheme.ChristmasSystem" parent="@style/SplashTheme.System">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_christmas</item>
+    </style>
 </resources>

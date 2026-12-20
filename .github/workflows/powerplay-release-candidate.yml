@@ -152,6 +152,7 @@ jobs:
             --tests 'com.edde746.plezy.exoplayer.DvBitstreamSanitizerTest' \
             --tests 'com.edde746.plezy.shared.DisplayModeSelectorTest' \
             --tests 'com.edde746.plezy.ModifierScanCodeTest' \
+            --tests 'com.edde746.plezy.AppIconSwitcherTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicDecoderChannelPolicyTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicAudioProcessorTest' \
             --tests 'com.edde746.plezy.exoplayer.ProLogicMatrixEncoderTest' \
@@ -210,7 +211,7 @@ jobs:
           import os
           with ZipFile(f"PowerPlay-v{os.environ['RELEASE_VERSION']}-rc1.apk") as a:
               ns = a.namelist()
-              for filename in ('powerplay.png','powerplay_splash.png','powerplay_av_sync.mp4'):
+              for filename in ('powerplay.png','powerplay_splash.png','powerplay_av_sync.mp4','brand/seasonal/christmas.png','brand/seasonal/christmas.svg'):
                   expected=Path('..') / 'assets' / filename
                   actual=f'assets/flutter_assets/assets/{filename}'
                   assert a.read(actual) == expected.read_bytes(), filename

@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 import '../mixins/disposable_change_notifier_mixin.dart';
 import '../services/native_window_service.dart';
+import '../services/firetv_build_flags.dart';
 import '../services/settings_binding_owner.dart';
 import '../services/settings_service.dart' as settings;
 import '../services/supporter/supporter_service.dart';
@@ -25,6 +26,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   MonoPalette? _customPalette;
   PowerPlayPalette _savedPalette = PowerPlayPalette.monochrome;
   bool _seasonalColors = true;
+  bool _experimentalSeasonalLauncher = false;
   late PowerPlayPalette _curatedPalette;
   final DateTime Function() _now;
   late ThemeChoice _choice;
@@ -49,13 +51,14 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
         settings.SettingsService.customThemePalette,
         settings.SettingsService.colorPalette,
         settings.SettingsService.seasonalColors,
+        settings.SettingsService.experimentalSeasonalLauncher,
       ],
       onRefresh: (service) {
-        final previous = (_storedMode, _customPalette, _savedPalette, _seasonalColors);
+        final previous = (_storedMode, _customPalette, _savedPalette, _seasonalColors, _experimentalSeasonalLauncher);
         _readStored(service);
         // A stored change that paints the same still changes what the picker
         // shows (the saved-but-locked marker, the Custom swatch).
-        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette, _savedPalette, _seasonalColors) != previous);
+        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette, _savedPalette, _seasonalColors, _experimentalSeasonalLauncher) != previous);
       },
     );
     unawaited(_settingsBinding.bind());
@@ -90,6 +93,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     _customPalette = service.read(settings.SettingsService.customThemePalette);
     _savedPalette = service.read(settings.SettingsService.colorPalette);
     _seasonalColors = service.read(settings.SettingsService.seasonalColors);
+    _experimentalSeasonalLauncher = service.read(settings.SettingsService.experimentalSeasonalLauncher);
   }
 
   PowerPlayPalette _resolveCurated() =>
@@ -121,6 +125,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
             : _curatedPalette.toMonoPalette(dark: isDarkMode, oled: next.mode == settings.ThemeMode.oled),
       );
     }
+    _queueSeasonalLauncher();
     _syncWindowChrome();
     if (changed || forceNotify) safeNotifyListeners();
   }
@@ -279,6 +284,18 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   }
 
   static const _themeChannel = MethodChannel('com.plezy/theme');
+  static const _launcherChannel = MethodChannel('com.plezy/app_icon');
+
+  void _queueSeasonalLauncher() {
+    if (!kFireTvPlexOnly || !Platform.isAndroid) return;
+    // Always send the desired state, including opt-out, to restore an old alias.
+    // The channel only queues: it cannot change components while the UI is open.
+    unawaited(_launcherChannel.invokeMethod<void>('queueSeasonalIcon', {
+      'christmas': _experimentalSeasonalLauncher && _curatedPalette == PowerPlayPalette.christmas,
+    }).catchError((Object error, StackTrace stackTrace) {
+      appLogger.d('Seasonal launcher request not applied', error: error, stackTrace: stackTrace);
+    }));
+  }
 
   @visibleForTesting
   Future<void> setThemeMode(settings.ThemeMode mode) async {
@@ -319,7 +336,12 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
 
   void _updateSplashTheme(MonoPalette? palette) {
     if (!Platform.isAndroid) return;
-    _themeChannel.invokeMethod('setSplashTheme', {'mode': nativeSplashMode(palette)});
+    unawaited(_themeChannel.invokeMethod<void>('setSplashTheme', {
+      'mode': nativeSplashMode(palette),
+      'brand': _curatedPalette == PowerPlayPalette.christmas ? 'christmas' : 'default',
+    }).catchError((Object error, StackTrace stackTrace) {
+      appLogger.d('Native splash theme not applied', error: error, stackTrace: stackTrace);
+    }));
   }
 
   /// Launch-screen mode the Android side understands for [palette]. It only

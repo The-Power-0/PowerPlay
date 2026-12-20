@@ -11,6 +11,7 @@ import 'package:plezy/services/supporter/supporter_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/theme/powerplay_palette_release_adapter.dart';
 import 'package:plezy/theme/seasonal_palette.dart';
+import 'package:plezy/widgets/powerplay_brand_mark.dart';
 import 'package:plezy/utils/platform_detector.dart';
 
 import '../test_helpers/prefs.dart';
@@ -49,6 +50,25 @@ Future<settings.SettingsService> _store(settings.ThemeMode mode, {MonoPalette? c
 void main() {
   setUp(() => resetSharedPreferencesForTest(initialAsync: {settings.SettingsService.seasonalColors.key: false}));
   setUpAll(() => LocaleSettings.setLocaleSync(AppLocale.en));
+
+  group('Seasonal branding', () {
+    test('the experimental launcher preference is opt-in and not portable', () {
+      expect(settings.SettingsService.experimentalSeasonalLauncher.resolvedDefault, isFalse);
+      expect(settings.SettingsService.portablePrefs, isNot(contains(settings.SettingsService.experimentalSeasonalLauncher)));
+    });
+
+    test('Christmas overrides every standard asset, and regular themes restore each asset', () {
+      for (final asset in ['assets/powerplay.png', 'assets/plezy.png', 'assets/powerplay_splash.png']) {
+        expect(powerPlayBrandAsset(PowerPlayPalette.christmas, asset), christmasBrandAsset);
+        expect(powerPlayBrandAsset(PowerPlayPalette.monochrome, asset), asset);
+        expect(powerPlayBrandAsset(null, asset), asset);
+      }
+      expect(withSeasonalBrand(monoTheme(MonoPalette.dark), PowerPlayPalette.christmas)
+          .extension<ChristmasBrandTheme>(), isNotNull);
+      expect(withSeasonalBrand(monoTheme(MonoPalette.dark), PowerPlayPalette.monochrome)
+          .extension<ChristmasBrandTheme>(), isNull);
+    });
+  });
 
   group('Seasonal colors', () {
     test('Christmas applies only in December when automatic colors are enabled', () {

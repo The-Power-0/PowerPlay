@@ -131,7 +131,9 @@ class PlezyActivity : FlutterActivity() {
   private var activityStarted = false
   private val externalPlayerChannel = ExternalPlayerChannel(this)
   private val userCertificateChannel = UserCertificateChannel()
-  private val appIconChannel = AppIconChannel(this)
+  private val appIconChannel = AppIconChannel(this) {
+    (flutterEngine?.plugins?.get(ExoPlayerPlugin::class.java) as? ExoPlayerPlugin)?.hasActivePlayerSession == false
+  }
   private val exitDiagnosticsRequested = AtomicBoolean(false)
 
   private inline fun logTextInputDiag(message: () -> String) {
@@ -988,7 +990,14 @@ class PlezyActivity : FlutterActivity() {
           ThemeHelper.themeColor(mode)?.let { window.decorView.setBackgroundColor(it) }
 
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val themeId = when (mode) {
+            val themeId = if (call.argument<String>("brand") == "christmas") {
+              when (mode) {
+                "dark" -> R.style.SplashTheme_ChristmasDark
+                "oled" -> R.style.SplashTheme_ChristmasOled
+                "light" -> R.style.SplashTheme_ChristmasLight
+                else -> R.style.SplashTheme_ChristmasSystem
+              }
+            } else when (mode) {
               "dark" -> R.style.SplashTheme_Dark
               "oled" -> R.style.SplashTheme_Oled
               "light" -> R.style.SplashTheme_Light

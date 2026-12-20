@@ -7,6 +7,7 @@ import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/settings_mutation_service.dart';
+import '../../services/firetv_build_flags.dart';
 import '../../services/settings_service.dart' as settings;
 import '../../services/supporter/supporter_mode.dart';
 import '../../services/supporter/supporter_service.dart';
@@ -18,6 +19,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/palette_swatch.dart';
+import '../../widgets/powerplay_brand_mark.dart';
 import '../../widgets/settings_page.dart';
 import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_section.dart';
@@ -112,10 +114,20 @@ class ThemeSettingsScreen extends StatelessWidget {
                   ? '${theme.curatedPalette.label} is active automatically. Saved color: ${theme.savedPalette.label}. Selecting a different color turns automation off.'
                   : 'Use holiday colors in season. Turn off for your saved color; pick Christmas anytime.',
             ),
+            if (kFireTvPlexOnly && defaultTargetPlatform == TargetPlatform.android)
+              SettingSwitchTile(
+                key: const ValueKey('experimental_seasonal_launcher'),
+                pref: settings.SettingsService.experimentalSeasonalLauncher,
+                icon: Symbols.image_rounded,
+                title: 'Seasonal home screen icon (Experimental)',
+                subtitle: 'Follow the active holiday theme on Fire TV. Applies after fully exiting PowerPlay when no video session is active. Launcher artwork may be cached; favourites may need to be re-pinned.',
+              ),
             for (final preset in PowerPlayPalette.values)
               FocusableListTile(
                 key: ValueKey('curated_' + preset.name),
-                leading: Stack(
+                leading: preset == PowerPlayPalette.christmas
+                    ? const Image(image: AssetImage(christmasBrandAsset), width: 40, height: 40)
+                    : Stack(
                   children: [
                     PaletteSwatch(palette: preset.toMonoPalette(dark: true)),
                     if (preset.secondaryDarkAccent != null)
