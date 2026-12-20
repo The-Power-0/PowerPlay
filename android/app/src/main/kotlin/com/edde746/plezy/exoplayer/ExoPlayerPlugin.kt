@@ -37,6 +37,7 @@ class ExoPlayerPlugin :
   private val channels = PlayerChannelBinding(METHOD_CHANNEL, this, this, TAG)
   private val observedProperties = LinkedHashMap<String, Int>()
   private var playerCore: ExoPlayerCore? = null
+  internal val hasActivePlayerSession: Boolean get() = playerCore != null
   private var coreInstanceId: Long? = null
   private var activity: Activity? = null
   private var sessionGeneration = 0

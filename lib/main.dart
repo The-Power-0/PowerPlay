@@ -110,6 +110,7 @@ import 'services/startup_diagnostics.dart';
 import 'utils/dialogs.dart';
 import 'widgets/dialog_action_button.dart';
 import 'widgets/startup_failure_view.dart';
+import 'widgets/powerplay_brand_mark.dart';
 
 const bool _enableSentry = bool.fromEnvironment('ENABLE_SENTRY', defaultValue: false);
 const String _sentryDsn = String.fromEnvironment('POWERPLAY_SENTRY_DSN', defaultValue: '');
@@ -236,8 +237,10 @@ Future<StartupThemeResolution> _resolveStartupTheme() async {
     );
     return (
       themeMode: flutterMode,
-      lightTheme: monoTheme(curated.toMonoPalette(dark: false)),
-      darkTheme: monoTheme(curated.toMonoPalette(dark: true, oled: mode == color_settings.ThemeMode.oled)),
+      lightTheme: withSeasonalBrand(monoTheme(curated.toMonoPalette(dark: false)), curated),
+      darkTheme: withSeasonalBrand(
+        monoTheme(curated.toMonoPalette(dark: true, oled: mode == color_settings.ThemeMode.oled)), curated,
+      ),
     );
   }
   final palette = choice.palette;
@@ -893,6 +896,22 @@ class _StartupBootstrapState<T> extends State<StartupBootstrap<T>> {
           restartRequired: _restartRequired,
           onRetry: () => unawaited(_initialize()),
           onRepair: failure.repairable && widget.repair != null ? () => _repair(context, failure) : null,
+        ),
+      );
+    }
+
+    // A resolved seasonal palette can replace the static, pre-Flutter Android splash.
+    if (_resolvedTheme != null && Theme.of(context).extension<ChristmasBrandTheme>() != null) {
+      return Scaffold(
+        body: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(image: AssetImage(christmasBrandAsset), width: 160, height: 160),
+              SizedBox(height: 24),
+              CircularProgressIndicator(key: startupBootstrapProgressKey),
+            ],
+          ),
         ),
       );
     }
@@ -2546,7 +2565,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset('assets/powerplay_splash.png', width: 160, height: 160),
+                  const PowerPlayBrandMark(standardAsset: 'assets/powerplay_splash.png', size: 160),
                   _buildStatusText(context),
                   const SizedBox(height: 16),
                   Center(
@@ -2569,7 +2588,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Stack(
         children: [
-          Center(child: Image.asset('assets/powerplay_splash.png', width: 288, height: 288)),
+          Center(child: const PowerPlayBrandMark(standardAsset: 'assets/powerplay_splash.png', size: 288)),
           Positioned(left: 0, right: 0, bottom: height * 0.5 - 170, child: _buildStatusText(context)),
           Positioned(
             left: 0,

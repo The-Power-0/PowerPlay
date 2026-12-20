@@ -27,6 +27,7 @@ class AppIconSwitcherTest {
   private val launcher = ComponentName(PACKAGE, "$PACKAGE.MainActivity")
   private val midnight = ComponentName(PACKAGE, "$PACKAGE.appicon.midnight")
   private val ember = ComponentName(PACKAGE, "$PACKAGE.appicon.ember")
+  private val christmas = ComponentName(PACKAGE, "$PACKAGE.seasonalicon.christmas")
 
   @Before
   fun installManifest() {
@@ -52,7 +53,8 @@ class AppIconSwitcherTest {
           activity("$PACKAGE.PlezyActivity", enabled = true, target = null),
           activity("$PACKAGE.MainActivity", enabled = true, target = "$PACKAGE.PlezyActivity"),
           activity("$PACKAGE.appicon.midnight", enabled = false, target = "$PACKAGE.PlezyActivity"),
-          activity("$PACKAGE.appicon.ember", enabled = false, target = "$PACKAGE.PlezyActivity")
+          activity("$PACKAGE.appicon.ember", enabled = false, target = "$PACKAGE.PlezyActivity"),
+          activity("$PACKAGE.seasonalicon.christmas", enabled = false, target = "$PACKAGE.PlezyActivity")
         )
       }
     )
@@ -155,6 +157,39 @@ class AppIconSwitcherTest {
     shadowOf(packageManager).setSystemFeature("amazon.hardware.fire_tv", false)
     shadowOf(packageManager).setSystemFeature(PackageManager.FEATURE_AUTOMOTIVE, true)
     assertFalse(switcher().isSupported())
+  }
+
+  @Test
+  @Config(sdk = [28, 30, 33])
+  fun seasonalOptInQueuesAndRestoresWithoutTouchingSupporterAliases() {
+    shadowOf(packageManager).setSystemFeature("amazon.hardware.fire_tv", true)
+    val seasonal = AppIconSwitcher(packageManager, PACKAGE, seasonal = true)
+    val selection = SeasonalLauncherSelection(seasonal)
+    assertTrue(seasonal.isSupported())
+    assertFalse(switcher().has("christmas"))
+    assertFalse(seasonal.has("ember"))
+    assertTrue(selection.queue(true))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(launcher))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(christmas))
+    selection.applyPending()
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state(christmas))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state(launcher))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(ember))
+
+    assertTrue(selection.queue(false))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state(christmas))
+    selection.applyPending()
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(launcher))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(christmas))
+  }
+
+  @Test
+  fun seasonalSwitchIsNotAvailableOnOtherAndroidLaunchers() {
+    val selection = SeasonalLauncherSelection(AppIconSwitcher(packageManager, PACKAGE, seasonal = true))
+    assertFalse(selection.queue(true))
+    selection.applyPending()
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(launcher))
+    assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(christmas))
   }
 
   @Test

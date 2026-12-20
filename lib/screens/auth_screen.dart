@@ -1,3 +1,4 @@
+import '../widgets/powerplay_brand_mark.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -282,7 +283,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           mainAxisAlignment: .center,
                           crossAxisAlignment: .center,
                           children: [
-                            Image.asset('assets/plezy.png', width: 120, height: 120),
+                            const PowerPlayBrandMark(standardAsset: 'assets/plezy.png', size: 120),
                             const SizedBox(height: 24),
                             Text(
                               t.app.title,
@@ -311,7 +312,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
                       children: [
-                        Image.asset('assets/plezy.png', width: 120, height: 120),
+                        const PowerPlayBrandMark(standardAsset: 'assets/plezy.png', size: 120),
                         const SizedBox(height: 24),
                         Text(
                           t.app.title,

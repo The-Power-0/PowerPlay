@@ -50,6 +50,8 @@ adb install -r PowerPlay-vX.Y.Z.apk
 
 A matching signing certificate permits an update in place. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the existing app was signed with a different key. Reinstallation may require uninstalling the previous package, **which deletes its local app data**; back up what you need first.
 
+**PowerPlay 2.3.1:** The Christmas mark follows the active theme throughout sign-in, startup, About and theme settings. Opt in to **Seasonal home screen icon (Experimental)** under Settings → Appearance → Theme to switch the Fire TV launcher artwork after fully exiting. The experiment is off by default; Fire TV may cache artwork or require re-pinning favourites. Older Fire OS versions can briefly show the standard system-owned splash.
+
 **PowerPlay 2.3.0:** Christmas colors are available year-round and automatically activate in December when seasonal colors are enabled. Your regular color returns in January; Light, Dark, System and true-black OLED remain independent. Manage automatic colors in Settings → Appearance → Theme.
 
 **PowerPlay 2.2.1:** A redesigned offline A/V calibration test uses a continuous timing ruler, a sustained tone and A/B comparison. It builds on the playback, HDR, refresh-rate and navigation improvements in 2.2.0. Existing PowerLink pairing, queue compatibility, PowerShuffle history and previously saved audio offsets are preserved.
@@ -239,6 +241,7 @@ PowerPlay versions begin with the independent 1.0.0 rebrand. Pre-1.0 Plezy-based
 
 | Version | Milestone |
 | --- | --- |
+| **[2.3.1](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.3.1)** | **Seasonal artwork:** Christmas SVG master and in-app marks, optional experimental Fire TV icon/banner switching with safe exit and restoration. |
 | **[2.3.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.3.0)** | **Seasonal colors:** manual Christmas palette, automatic December colors, saved regular palette restoration and one seasonal toggle. |
 | **[2.2.1](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.1)** | **A/V calibration redesign:** timing ruler, sustained tone, directional corrections, saved/tuned A/B comparison and safer rapid preview updates. |
 | [2.2.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.0) | Selective Plezy HDR/refresh-rate, navigation, Plex reliability and profile fixes; initial device-local standard/Pro Logic sync calibration. |

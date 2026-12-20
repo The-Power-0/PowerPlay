@@ -1,3 +1,4 @@
+import '../../widgets/powerplay_brand_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -33,7 +34,7 @@ class AboutScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         const SizedBox(height: 24),
-                        Image.asset('assets/powerplay.png', width: 80, height: 80),
+                        const PowerPlayBrandMark(standardAsset: 'assets/powerplay.png', size: 80),
                         const SizedBox(height: 16),
                         Text(appName, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold)),
                         const SizedBox(height: 8),

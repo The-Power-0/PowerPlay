@@ -20,11 +20,16 @@ import io.flutter.plugin.common.MethodChannel
  * every alias keeps its manifest state until the user picks another icon. Choosing the default
  * again puts every alias back to that state.
  */
-internal class AppIconSwitcher(private val packageManager: PackageManager, private val packageName: String) {
+internal class AppIconSwitcher(
+  private val packageManager: PackageManager,
+  private val packageName: String,
+  private val seasonal: Boolean = false
+) {
   companion object {
     const val DEFAULT_ICON = "default"
     private const val DEFAULT_ALIAS_SUFFIX = ".MainActivity"
     private const val ALTERNATE_ALIAS_MARKER = ".appicon."
+    private const val CHRISTMAS_ALIAS_SUFFIX = ".seasonalicon.christmas"
     private const val FEATURE_FIRE_TV = "amazon.hardware.fire_tv"
   }
 
@@ -38,10 +43,10 @@ internal class AppIconSwitcher(private val packageManager: PackageManager, priva
    * not a target for alternate icons; neither offers the picker. [INFERENCE] for Fire TV: no device
    * confirmed that its launcher follows an alias switch.
    */
-  fun isSupported(): Boolean = !packageManager.hasSystemFeature(FEATURE_FIRE_TV) &&
-    !packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) &&
-    DEFAULT_ICON in aliases &&
-    aliases.size > 1
+  fun isSupported(): Boolean =
+    packageManager.hasSystemFeature(FEATURE_FIRE_TV) == seasonal &&
+      !packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) &&
+      DEFAULT_ICON in aliases && aliases.size > 1
 
   /**
    * The icon the launcher shows. A switch interrupted between its steps on API < 33 can leave the
@@ -80,10 +85,13 @@ internal class AppIconSwitcher(private val packageManager: PackageManager, priva
       )
     } else {
       for (change in changes) {
+        // Never remove an existing seasonal entry unless the replacement is enabled.
+        if (seasonal && !change.enables && !isEnabled(aliases.getValue(id))) return false
         packageManager.setComponentEnabledSetting(change.component, change.state, PackageManager.DONT_KILL_APP)
       }
     }
-    return true
+    return !seasonal || (isEnabled(aliases.getValue(id)) &&
+      aliases.filterKeys { it != id }.values.none { isEnabled(it) })
   }
 
   @Suppress("DEPRECATION")
@@ -98,6 +106,7 @@ internal class AppIconSwitcher(private val packageManager: PackageManager, priva
   private fun iconId(info: ActivityInfo): String? {
     if (info.targetActivity == null) return null
     if (info.name.endsWith(DEFAULT_ALIAS_SUFFIX)) return DEFAULT_ICON
+    if (seasonal) return if (info.name.endsWith(CHRISTMAS_ALIAS_SUFFIX)) "christmas" else null
     val marker = info.name.lastIndexOf(ALTERNATE_ALIAS_MARKER)
     return if (marker < 0) null else info.name.substring(marker + ALTERNATE_ALIAS_MARKER.length)
   }
@@ -160,7 +169,40 @@ internal class AppIconSelection(private val switcher: AppIconSwitcher) {
  * activity forwards its lifecycle so a pick is applied when the user leaves: Home, Recents or
  * Back, but not another activity Plezy opens itself or a picture-in-picture player.
  */
-internal class AppIconChannel(private val activity: Activity) {
+/** Isolated from the Supporter icon picker; explicit opt-in on Fire TV only. */
+internal class SeasonalLauncherSelection(private val switcher: AppIconSwitcher) {
+  private var pending: String? = null
+
+  fun queue(christmas: Boolean): Boolean {
+    if (!switcher.isSupported()) return false
+    pending = if (christmas) "christmas" else AppIconSwitcher.DEFAULT_ICON
+    return true
+  }
+
+  /** Called only once the user explicitly exits with no video session. */
+  fun applyPending() {
+    val id = pending ?: return
+    pending = null
+    try {
+      if (switcher.set(id)) return
+      Log.w("SeasonalLauncher", "Seasonal icon switch could not be verified")
+    } catch (e: Exception) {
+      Log.w("SeasonalLauncher", "Seasonal icon switch failed", e)
+    }
+    // Enable the normal entry before removing the seasonal entry. If even this
+    // fails, the enable-before-disable ordering retains the last usable entry.
+    try {
+      switcher.set(AppIconSwitcher.DEFAULT_ICON)
+    } catch (e: Exception) {
+      Log.w("SeasonalLauncher", "Default launcher restoration deferred", e)
+    }
+  }
+}
+
+internal class AppIconChannel(
+  private val activity: Activity,
+  private val canApplySeasonal: () -> Boolean = { false }
+) {
   companion object {
     private const val TAG = "AppIconChannel"
     private const val CHANNEL = "com.plezy/app_icon"
@@ -172,6 +214,10 @@ internal class AppIconChannel(private val activity: Activity) {
     processSelection ?: AppIconSelection(
       AppIconSwitcher(activity.applicationContext.packageManager, activity.packageName)
     ).also { processSelection = it }
+  }
+
+  private val seasonalSelection by lazy(LazyThreadSafetyMode.NONE) {
+    SeasonalLauncherSelection(AppIconSwitcher(activity.applicationContext.packageManager, activity.packageName, seasonal = true))
   }
 
   private var userLeaving = false
@@ -190,6 +236,11 @@ internal class AppIconChannel(private val activity: Activity) {
 
   fun onStop() {
     if ((userLeaving || activity.isFinishing) && !activity.isInPictureInPictureMode) selection.applyPending()
+    // Home is also used to wake Fire TV for automatic handoffs. Never switch
+    // on Home, PiP, or while a native player session remains alive.
+    if (activity.isFinishing && !activity.isInPictureInPictureMode && canApplySeasonal()) {
+      seasonalSelection.applyPending()
+    }
   }
 
   private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -198,6 +249,10 @@ internal class AppIconChannel(private val activity: Activity) {
         "isSupported" -> result.success(selection.isSupported())
         "getCurrent" -> result.success(selection.current())
         "setIcon" -> setIcon(call.argument<String>("id"), result)
+        "queueSeasonalIcon" -> {
+          seasonalSelection.queue(call.argument<Boolean>("christmas") == true)
+          result.success(null)
+        }
         else -> result.notImplemented()
       }
     } catch (e: Exception) {

@@ -996,6 +996,9 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Apply the active holiday palette without changing the saved color.
   static const seasonalColors = BoolPref('seasonal_colors', defaultValue: true);
 
+  /// Experimental launcher changes are device-local and opt-in.
+  static const experimentalSeasonalLauncher = BoolPref('experimental_seasonal_launcher', defaultValue: false);
+
   /// The Custom theme's colours, or null until the theme editor first saves
   /// one. A partial or corrupt stored value also reads as null (Custom then
   /// paints the [themeMode] default) instead of a palette with made-up colours.
@@ -1637,6 +1640,7 @@ class SettingsService extends BaseSharedPreferencesService {
   /// per-device state plus user-authored player configuration, none of which
   /// should travel between installations.
   static final List<Pref<Object?>> _resetOnlyPrefs = [
+    experimentalSeasonalLauncher,
     audioCalibrationMs,
     proLogicCalibrationMs,
     customDownloadPathType,
