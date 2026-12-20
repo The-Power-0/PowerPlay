@@ -19,6 +19,7 @@ import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/palette_swatch.dart';
 import '../../widgets/settings_page.dart';
+import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_section.dart';
 import '../../widgets/supporter_sheet.dart';
 import 'custom_theme_editor_screen.dart';
@@ -102,6 +103,15 @@ class ThemeSettingsScreen extends StatelessWidget {
         SettingsGroup(
           title: 'PowerPlay color themes',
           children: [
+            SettingSwitchTile(
+              key: const ValueKey('seasonal_colors'),
+              pref: settings.SettingsService.seasonalColors,
+              icon: Symbols.calendar_month_rounded,
+              title: 'Automatic seasonal colors',
+              subtitle: theme.seasonalOverrideActive
+                  ? '${theme.curatedPalette.label} is active automatically. Saved color: ${theme.savedPalette.label}. Selecting a different color turns automation off.'
+                  : 'Use holiday colors in season. Turn off for your saved color; pick Christmas anytime.',
+            ),
             for (final preset in PowerPlayPalette.values)
               FocusableListTile(
                 key: ValueKey('curated_' + preset.name),
@@ -117,7 +127,11 @@ class ThemeSettingsScreen extends StatelessWidget {
                   ],
                 ),
                 title: Text(preset.label),
-                subtitle: Text(preset.description),
+                subtitle: Text(
+                  theme.seasonalOverrideActive && theme.curatedPalette == preset
+                      ? '${preset.description} · Automatic'
+                      : preset.description,
+                ),
                 trailing: AppIcon(
                   theme.curatedPalette == preset
                       ? Symbols.radio_button_checked_rounded

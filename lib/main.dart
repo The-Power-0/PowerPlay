@@ -221,7 +221,7 @@ Future<StartupThemeResolution> _resolveStartupTheme() async {
   final settings = await SettingsService.getInstance();
   await TvDetectionService.getInstance(forceTv: settings.read(SettingsService.forceTvMode));
   final choice = ThemeProvider.resolveStored(settings, unlocked: SupporterService.startupUnlocked(settings));
-  final curated = settings.read(SettingsService.colorPalette);
+  final curated = ThemeProvider.resolveStoredCurated(settings);
   if (curated != PowerPlayPalette.monochrome) {
     final mode = choice.mode;
     final flutterMode = switch (mode) {

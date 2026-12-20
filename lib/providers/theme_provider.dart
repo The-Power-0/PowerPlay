@@ -11,6 +11,7 @@ import '../services/settings_service.dart' as settings;
 import '../services/supporter/supporter_service.dart';
 import '../theme/mono_theme.dart';
 import '../theme/powerplay_palette_release_adapter.dart';
+import '../theme/seasonal_palette.dart';
 import '../utils/app_logger.dart';
 
 /// What the app paints: the effective theme [mode] and its [palette], null for
@@ -22,14 +23,17 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   late final SettingsBindingOwner _settingsBinding;
   settings.ThemeMode _storedMode = settings.ThemeMode.system;
   MonoPalette? _customPalette;
-  PowerPlayPalette _curatedPalette = PowerPlayPalette.monochrome;
+  PowerPlayPalette _savedPalette = PowerPlayPalette.monochrome;
+  bool _seasonalColors = true;
+  late PowerPlayPalette _curatedPalette;
+  final DateTime Function() _now;
   late ThemeChoice _choice;
   late Brightness _systemBrightness;
   bool? _windowChromeDark;
 
   /// Gated by the [SupporterService]: a stored preset or Custom paints only
   /// while it is unlocked, and reappears as soon as it is.
-  ThemeProvider({required this._supporter}) {
+  ThemeProvider({required this._supporter, DateTime Function()? now}) : _now = now ?? DateTime.now {
     _systemBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
     // Seed synchronously when settings are already loaded (main() initializes
     // them before runApp) so the first frame paints the persisted theme; the
@@ -37,15 +41,21 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
     final loaded = settings.SettingsService.instanceOrNull;
     if (loaded != null) _readStored(loaded);
     _choice = _resolve();
+    _curatedPalette = _resolveCurated();
     _supporter.addListener(_apply);
     _settingsBinding = SettingsBindingOwner(
-      prefs: [settings.SettingsService.themeMode, settings.SettingsService.customThemePalette, settings.SettingsService.colorPalette],
+      prefs: [
+        settings.SettingsService.themeMode,
+        settings.SettingsService.customThemePalette,
+        settings.SettingsService.colorPalette,
+        settings.SettingsService.seasonalColors,
+      ],
       onRefresh: (service) {
-        final previous = (_storedMode, _customPalette, _curatedPalette);
+        final previous = (_storedMode, _customPalette, _savedPalette, _seasonalColors);
         _readStored(service);
         // A stored change that paints the same still changes what the picker
         // shows (the saved-but-locked marker, the Custom swatch).
-        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette, _curatedPalette) != previous);
+        _apply(pushSplash: true, forceNotify: (_storedMode, _customPalette, _savedPalette, _seasonalColors) != previous);
       },
     );
     unawaited(_settingsBinding.bind());
@@ -63,6 +73,11 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _apply();
+  }
+
+  @override
   void dispose() {
     _settingsBinding.dispose();
     _supporter.removeListener(_apply);
@@ -73,8 +88,19 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   void _readStored(settings.SettingsService service) {
     _storedMode = service.read(settings.SettingsService.themeMode);
     _customPalette = service.read(settings.SettingsService.customThemePalette);
-    _curatedPalette = service.read(settings.SettingsService.colorPalette);
+    _savedPalette = service.read(settings.SettingsService.colorPalette);
+    _seasonalColors = service.read(settings.SettingsService.seasonalColors);
   }
+
+  PowerPlayPalette _resolveCurated() =>
+      SeasonalPalette.resolve(_savedPalette, enabled: _seasonalColors, localDate: _now());
+
+  static PowerPlayPalette resolveStoredCurated(settings.SettingsService service, {DateTime? localDate}) =>
+      SeasonalPalette.resolve(
+        service.read(settings.SettingsService.colorPalette),
+        enabled: service.read(settings.SettingsService.seasonalColors),
+        localDate: localDate ?? DateTime.now(),
+      );
 
   ThemeChoice _resolve() => resolve(_storedMode, _customPalette, unlocked: _supporter.isUnlocked);
 
@@ -84,8 +110,10 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   void _apply({bool pushSplash = false, bool forceNotify = false}) {
     if (isDisposed) return;
     final next = _resolve();
-    final changed = next != _choice;
+    final nextCurated = _resolveCurated();
+    final changed = next != _choice || nextCurated != _curatedPalette;
     _choice = next;
+    _curatedPalette = nextCurated;
     if (changed || pushSplash) {
       _updateSplashTheme(
         _curatedPalette == PowerPlayPalette.monochrome
@@ -104,6 +132,10 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   /// The palette on screen right now, with System resolved against the
   /// platform brightness.
   PowerPlayPalette get curatedPalette => _curatedPalette;
+
+  PowerPlayPalette get savedPalette => _savedPalette;
+  bool get seasonalColors => _seasonalColors;
+  bool get seasonalOverrideActive => _seasonalColors && SeasonalPalette.activeOn(_now()) != null;
 
   MonoPalette get activePalette => _curatedPalette == PowerPlayPalette.monochrome
       ? (_choice.palette ?? (isDarkMode ? MonoPalette.dark : MonoPalette.light))
@@ -261,8 +293,16 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
 
   Future<void> setCuratedPalette(PowerPlayPalette palette) async {
     final service = _settingsBinding.settings ?? await settings.SettingsService.getInstance();
-    if (service.read(settings.SettingsService.colorPalette) == palette) return;
-    await service.write(settings.SettingsService.colorPalette, palette);
+    // Selecting a regular color while a holiday is active is an explicit
+    // opt-out, so the selected color takes effect immediately. Selecting
+    // Christmas manually saves it year-round; automatic selection never does.
+    if (service.read(settings.SettingsService.colorPalette) != palette) {
+      await service.write(settings.SettingsService.colorPalette, palette);
+    }
+    final active = SeasonalPalette.activeOn(_now());
+    if (service.read(settings.SettingsService.seasonalColors) && active != null && active != palette) {
+      await service.write(settings.SettingsService.seasonalColors, false);
+    }
     if (_settingsBinding.settings == null) {
       _readStored(service);
       _apply(pushSplash: true, forceNotify: true);

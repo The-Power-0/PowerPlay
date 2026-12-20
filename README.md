@@ -50,6 +50,8 @@ adb install -r PowerPlay-vX.Y.Z.apk
 
 A matching signing certificate permits an update in place. If Android reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the existing app was signed with a different key. Reinstallation may require uninstalling the previous package, **which deletes its local app data**; back up what you need first.
 
+**PowerPlay 2.3.0:** Christmas colors are available year-round and automatically activate in December when seasonal colors are enabled. Your regular color returns in January; Light, Dark, System and true-black OLED remain independent. Manage automatic colors in Settings → Appearance → Theme.
+
 **PowerPlay 2.2.1:** A redesigned offline A/V calibration test uses a continuous timing ruler, a sustained tone and A/B comparison. It builds on the playback, HDR, refresh-rate and navigation improvements in 2.2.0. Existing PowerLink pairing, queue compatibility, PowerShuffle history and previously saved audio offsets are preserved.
 
 </details>
@@ -65,7 +67,7 @@ A matching signing certificate permits an update in place. If Android reports `I
 | **Legacy surround** | Experimental opt-in Pro Logic I-compatible stereo Lt/Rt matrix for decodable multichannel PCM, with speaker tests and performance diagnostics. |
 | **Fire TV performance** | Tuning for startup, artwork loading, network activity, memory use and D-pad responsiveness. |
 | **Hardware-aware libraries** | Recognized 1080p-only devices hide libraries ending in `[4K]` by default; 4K-capable devices keep them visible even in a 1080p HDMI mode. |
-| **Ten themes** | Curated palettes, including multicolor Aurora and Synthwave, with Light, Dark, System and OLED appearance options. |
+| **Eleven themes** | Curated palettes including Christmas, Aurora and Synthwave; Light, Dark, System and OLED appearance modes; optional automatic seasonal colors. |
 | **Home Assistant ready** | Deep links, room-specific launch actions, and an optional HACS integration that owns PowerLink/PowerShuffle state. |
 
 The `[4K]` library behavior is a **user-adjustable default**, not an access restriction. Manual library visibility choices are preserved.
@@ -237,6 +239,7 @@ PowerPlay versions begin with the independent 1.0.0 rebrand. Pre-1.0 Plezy-based
 
 | Version | Milestone |
 | --- | --- |
+| **[2.3.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.3.0)** | **Seasonal colors:** manual Christmas palette, automatic December colors, saved regular palette restoration and one seasonal toggle. |
 | **[2.2.1](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.1)** | **A/V calibration redesign:** timing ruler, sustained tone, directional corrections, saved/tuned A/B comparison and safer rapid preview updates. |
 | [2.2.0](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.2.0) | Selective Plezy HDR/refresh-rate, navigation, Plex reliability and profile fixes; initial device-local standard/Pro Logic sync calibration. |
 | [2.1.3](https://github.com/The-Power-0/PowerPlay/releases/tag/powerplay-v2.1.3) | Broader multichannel PCM and decoder recovery for the Pro Logic matrix; support up to 12 input channels. |
