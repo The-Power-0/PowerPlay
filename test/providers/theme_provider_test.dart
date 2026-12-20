@@ -9,6 +9,8 @@ import 'package:plezy/services/settings_service.dart' as settings;
 import 'package:plezy/services/supporter/supporter_mode.dart';
 import 'package:plezy/services/supporter/supporter_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
+import 'package:plezy/theme/powerplay_palette_release_adapter.dart';
+import 'package:plezy/theme/seasonal_palette.dart';
 import 'package:plezy/utils/platform_detector.dart';
 
 import '../test_helpers/prefs.dart';
@@ -45,8 +47,62 @@ Future<settings.SettingsService> _store(settings.ThemeMode mode, {MonoPalette? c
 }
 
 void main() {
-  setUp(resetSharedPreferencesForTest);
+  setUp(() => resetSharedPreferencesForTest(initialAsync: {settings.SettingsService.seasonalColors.key: false}));
   setUpAll(() => LocaleSettings.setLocaleSync(AppLocale.en));
+
+  group('Seasonal colors', () {
+    test('Christmas applies only in December when automatic colors are enabled', () {
+      expect(settings.SettingsService.seasonalColors.resolvedDefault, isTrue);
+      const saved = PowerPlayPalette.moonlightBlue;
+      for (final date in [DateTime(2026, 11, 30), DateTime(2027), DateTime(2027, 11, 30)]) {
+        expect(SeasonalPalette.resolve(saved, enabled: true, localDate: date), saved);
+      }
+      for (final date in [DateTime(2026, 12), DateTime(2026, 12, 31, 23, 59), DateTime(2027, 12)]) {
+        expect(SeasonalPalette.resolve(saved, enabled: true, localDate: date), PowerPlayPalette.christmas);
+        expect(SeasonalPalette.resolve(saved, enabled: false, localDate: date), saved);
+      }
+      expect(SeasonalPalette.resolve(PowerPlayPalette.christmas, enabled: false, localDate: DateTime(2027)),
+          PowerPlayPalette.christmas);
+    });
+
+    test('automatic colors preserve and restore the saved palette, including on resume', () async {
+      final svc = await _store(settings.ThemeMode.oled);
+      await svc.write(settings.SettingsService.colorPalette, PowerPlayPalette.moonlightBlue);
+      await svc.write(settings.SettingsService.seasonalColors, true);
+      var now = DateTime(2026, 12, 1);
+      final p = ThemeProvider(supporter: _supporter(SupporterAvailability.hidden), now: () => now);
+      addTearDown(p.dispose);
+      await Future.delayed(Duration.zero);
+      expect(p.curatedPalette, PowerPlayPalette.christmas);
+      expect(p.activePalette.bg, const material.Color(0xFF000000));
+      expect(ThemeProvider.resolveStoredCurated(svc, localDate: now), p.curatedPalette);
+      expect(svc.read(settings.SettingsService.colorPalette), PowerPlayPalette.moonlightBlue);
+      await svc.write(settings.SettingsService.seasonalColors, false);
+      expect(p.curatedPalette, PowerPlayPalette.moonlightBlue);
+      await svc.write(settings.SettingsService.seasonalColors, true);
+      expect(p.curatedPalette, PowerPlayPalette.christmas);
+      now = DateTime(2027);
+      p.didChangeAppLifecycleState(material.AppLifecycleState.resumed);
+      expect(p.curatedPalette, PowerPlayPalette.moonlightBlue);
+      expect(ThemeProvider.resolveStoredCurated(svc, localDate: now), p.curatedPalette);
+    });
+
+    test('manual Christmas works year-round and a regular pick overrides automatic colors', () async {
+      final svc = await _store(settings.ThemeMode.dark);
+      await svc.write(settings.SettingsService.seasonalColors, true);
+      var now = DateTime(2026, 12);
+      final p = ThemeProvider(supporter: _supporter(SupporterAvailability.hidden), now: () => now);
+      addTearDown(p.dispose);
+      await Future.delayed(Duration.zero);
+      await p.setCuratedPalette(PowerPlayPalette.rose);
+      expect(p.curatedPalette, PowerPlayPalette.rose);
+      expect(svc.read(settings.SettingsService.seasonalColors), false);
+      now = DateTime(2027, 6);
+      await p.setCuratedPalette(PowerPlayPalette.christmas);
+      expect(p.curatedPalette, PowerPlayPalette.christmas);
+      expect(svc.read(settings.SettingsService.colorPalette), PowerPlayPalette.christmas);
+    });
+  });
 
   group('ThemeProvider', () {
     test('exposes a non-null themeMode immediately and flips after init', () async {

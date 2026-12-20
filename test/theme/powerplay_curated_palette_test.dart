@@ -4,8 +4,8 @@ import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/theme/powerplay_palette_release_adapter.dart';
 
 void main() {
-  test('ten curated palettes each support light, dark and OLED', () {
-    expect(PowerPlayPalette.values.length, 10);
+  test('eleven curated palettes each support light, dark and OLED', () {
+    expect(PowerPlayPalette.values.length, 11);
     final colors = <Color>{};
     for (final palette in PowerPlayPalette.values) {
       final light = palette.toMonoPalette(dark: false);
@@ -20,7 +20,7 @@ void main() {
   });
 
   test('dual-tone palettes render secondary hue while OLED stays true black', () {
-    for (final palette in [PowerPlayPalette.aurora, PowerPlayPalette.synthwave]) {
+    for (final palette in [PowerPlayPalette.aurora, PowerPlayPalette.synthwave, PowerPlayPalette.christmas]) {
       expect(palette.secondaryDarkAccent, isNotNull);
       expect(palette.secondaryLightAccent, isNotNull);
       final dark = palette.toMonoPalette(dark: true);

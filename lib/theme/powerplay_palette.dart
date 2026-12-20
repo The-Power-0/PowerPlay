@@ -88,6 +88,17 @@ enum PowerPlayPalette {
     Color(0xFF1A3442),
     Color(0xFFF0F9FA),
   ),
+  christmas(
+    'Christmas',
+    'Cranberry red, evergreen and warm holiday whites',
+    Color(0xFFFF858B),
+    Color(0xFFA52638),
+    Color(0xFF101D17),
+    Color(0xFF203D2D),
+    Color(0xFFFFFAF4),
+    secondaryDarkAccent: Color(0xFF78D6A0),
+    secondaryLightAccent: Color(0xFF276D47),
+  ),
   monochrome(
     'Monochrome',
     'The original minimalist PowerPlay appearance',
