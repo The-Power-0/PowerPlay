@@ -159,6 +159,34 @@ class PowerLinkAppClient {
     return result;
   }
 
+  /// Fetch a short-lived, administrator-published recommendation for this
+  /// paired device and audio mode. The caller previews it before saving.
+  Future<int?> fetchCalibration(
+    PowerLinkAppIdentity identity, {
+    required bool proLogic,
+    required int currentPreviewMs,
+  }) async {
+    final mode = proLogic ? 'pro_logic' : 'pcm';
+    final result = await _request(
+      _api(identity.base, '/api/powerlink/v1/app/calibration'),
+      identity: identity, method: 'POST', payload: {'mode': mode},
+    );
+    if (result['source_device'] != identity.sourceDevice || result['mode'] != mode) {
+      throw const FormatException('Calibration belongs to a different device or audio mode');
+    }
+    if (result['available'] == false) return null;
+    final target = result['recommended_delay_ms'];
+    final baseline = result['current_delay_ms'];
+    if (result['available'] != true || target is! int || target.abs() > 1000 ||
+        baseline is! int || baseline.abs() > 1000) {
+      throw const FormatException('Invalid PowerLink calibration');
+    }
+    if (baseline != currentPreviewMs) {
+      throw FormatException('Set the preview back to $baseline ms, then load the measurement again');
+    }
+    return target;
+  }
+
   Future<void> initiateHandoff(
     PowerLinkAppIdentity identity, {
     required String destination,

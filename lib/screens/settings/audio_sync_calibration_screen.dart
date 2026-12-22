@@ -8,6 +8,7 @@ import '../../mpv/mpv.dart';
 import '../../mpv/player/platform/player_android.dart';
 import '../../services/audio_calibration_session.dart';
 import '../../services/settings_service.dart';
+import '../../services/powerlink/powerlink_app_client.dart';
 
 /// Offline, encoded timing ruler and sustained tone played through the same
 /// Media3 audio/video path as movies. The 5.1 AAC source exercises the matrix.
@@ -35,6 +36,7 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   bool _applying = false;
   bool _saving = false;
   bool _repeating = false;
+  bool _fetching = false;
   String? _error;
 
   @override
@@ -111,7 +113,7 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   // flight. Serialize writes, coalesce rapid presses, and only save once the
   // selected preview has actually been applied.
   void _change(VoidCallback change) {
-    if (!_ready || _saving) return;
+    if (!_ready || _saving || _fetching) return;
     setState(() {
       change();
       _error = null;
@@ -143,8 +145,41 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
     }
   }
 
+  Future<void> _loadPowerLinkCalibration() async {
+    if (!_ready || _saving || _applying || _fetching || _session.comparing) return;
+    final baseline = _session.previewMs;
+    setState(() { _fetching = true; _error = null; });
+    try {
+      final identity = await PowerLinkAppCredentials().load();
+      if (identity == null) {
+        throw const FormatException('Pair this Fire TV in PowerLink settings first');
+      }
+      final target = await const PowerLinkAppClient().fetchCalibration(
+        identity, proLogic: _matrix, currentPreviewMs: baseline,
+      );
+      if (!mounted) return;
+      if (target == null) {
+        throw const FormatException('No current measurement. Analyze and send a preview from Home Assistant.');
+      }
+      if (!_ready || _session.previewMs != baseline) {
+        throw const FormatException('Preview changed during calibration. Try again.');
+      }
+      setState(() => _fetching = false);
+      // Same serialized native preview as manual adjustments. Persistence is
+      // still controlled exclusively by the existing Save button.
+      _change(() => _session.adjustBy(target - baseline));
+    } catch (error) {
+      if (mounted) setState(() {
+        _error = error is FormatException ? error.message :
+            'Could not load PowerLink calibration. Check your Home Assistant connection.';
+      });
+    } finally {
+      if (mounted && _fetching) setState(() => _fetching = false);
+    }
+  }
+
   bool get _canSave =>
-      _ready && !_saving && !_applying && !_session.comparing &&
+      _ready && !_saving && !_applying && !_fetching && !_session.comparing &&
       _appliedMs == _session.tunedMs;
 
   Future<void> _save() async {
@@ -190,7 +225,7 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   @override
   Widget build(BuildContext context) {
     final player = _player;
-    final enabled = _ready && !_saving;
+    final enabled = _ready && !_saving && !_fetching;
     final theme = Theme.of(context);
     final preview = _session.previewMs;
     return Scaffold(
@@ -269,6 +304,11 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
                               _session.comparing ? 'Return to tuned (${_signed(_session.tunedMs)})'
                                   : 'Compare saved (${_signed(_session.savedMs)})',
                             ),
+                          ),
+                          OutlinedButton(
+                            onPressed: enabled && !_applying && !_session.comparing
+                                ? _loadPowerLinkCalibration : null,
+                            child: Text(_fetching ? 'Loading PowerLink…' : 'Load PowerLink calibration'),
                           ),
                           FilledButton(
                             onPressed: _canSave ? _save : null,
