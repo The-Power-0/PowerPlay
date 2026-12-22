@@ -65,6 +65,34 @@ void main() {
     expect(calls, 1);
   });
 
+  test('calibration returns only a matching room, audio mode and preview baseline', () async {
+    final client = PowerLinkAppClient(client: MockClient((request) async {
+      expect(request.url.path, '/api/powerlink/v1/app/calibration');
+      expect(request.headers['X-PowerLink-Token'], token);
+      expect(jsonDecode(request.body)['mode'], 'pro_logic');
+      return http.Response(jsonEncode({
+        'available': true, 'source_device': source, 'mode': 'pro_logic',
+        'current_delay_ms': 40, 'recommended_delay_ms': -25,
+      }), 200);
+    }));
+    expect(await client.fetchCalibration(identity, proLogic: true, currentPreviewMs: 40), -25);
+    await expectLater(client.fetchCalibration(identity, proLogic: true, currentPreviewMs: 0), throwsFormatException);
+  });
+
+  test('calibration rejects wrong device or out-of-range delay', () async {
+    for (final row in [
+      {'source_device': destination, 'recommended_delay_ms': 0},
+      {'source_device': source, 'recommended_delay_ms': 1001},
+    ]) {
+      final client = PowerLinkAppClient(client: MockClient((request) async {
+        return http.Response(jsonEncode({
+          'available': true, 'mode': 'pcm', 'current_delay_ms': 0, ...row,
+        }), 200);
+      }));
+      await expectLater(client.fetchCalibration(identity, proLogic: false, currentPreviewMs: 0), throwsFormatException);
+    }
+  });
+
   test('handoff posts exact snapshot only on user action and does not stop source', () async {
     var calls = 0;
     final client = PowerLinkAppClient(client: MockClient((request) async {
