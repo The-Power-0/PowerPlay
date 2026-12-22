@@ -169,10 +169,13 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
       // still controlled exclusively by the existing Save button.
       _change(() => _session.adjustBy(target - baseline));
     } catch (error) {
-      if (mounted) setState(() {
-        _error = error is FormatException ? error.message :
-            'Could not load PowerLink calibration. Check your Home Assistant connection.';
-      });
+      if (mounted) {
+        setState(() {
+          _error = error is FormatException
+              ? error.message
+              : 'Could not load PowerLink calibration. Check your Home Assistant connection.';
+        });
+      }
     } finally {
       if (mounted && _fetching) setState(() => _fetching = false);
     }
