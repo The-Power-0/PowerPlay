@@ -10,7 +10,7 @@ import '../../services/audio_calibration_session.dart';
 import '../../services/settings_service.dart';
 import '../../services/powerlink/powerlink_app_client.dart';
 
-/// Offline, encoded timing ruler and sustained tone played through the same
+/// Offline, encoded white-outline timing target and dual-tone pulses played through the same
 /// Media3 audio/video path as movies. The 5.1 AAC source exercises the matrix.
 class AudioSyncCalibrationScreen extends StatefulWidget {
   const AudioSyncCalibrationScreen({super.key});
@@ -37,6 +37,7 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
   bool _saving = false;
   bool _repeating = false;
   bool _fetching = false;
+  bool _recording = false;
   String? _error;
 
   @override
@@ -233,7 +234,7 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
     final preview = _session.previewMs;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('Audio/video synchronization')),
+      appBar: _recording ? null : AppBar(title: const Text('Audio/video synchronization')),
       body: LayoutBuilder(
         builder: (context, constraints) => Column(
           children: [
@@ -246,7 +247,22 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
                     )
                   : Video(player: player),
             ),
-            ColoredBox(
+            if (_recording)
+              ColoredBox(
+                color: Colors.black,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Preview: ${_signed(preview)}  ·  ', style: const TextStyle(color: Colors.white)),
+                    TextButton(
+                      autofocus: true,
+                      onPressed: () => setState(() => _recording = false),
+                      child: const Text('Return to calibration controls'),
+                    ),
+                  ],
+                ),
+              )
+            else ColoredBox(
               color: theme.colorScheme.surface,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.62),
@@ -261,8 +277,8 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
                         textAlign: TextAlign.center,
                       ),
                       const Text(
-                        'Hear tone before 0? Delay audio (+). After 0? Advance audio (−). '
-                        'Check the next two sweeps after each change.',
+                        'Hear the chirp before the white flash? Delay audio (+). After the flash? Advance audio (−). '
+                        'Record the full white outline for PowerLink automatic calibration.',
                         textAlign: TextAlign.center,
                       ),
                       if (_error != null)
@@ -297,6 +313,11 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
                         spacing: 8,
                         runSpacing: 4,
                         children: [
+                          OutlinedButton(
+                            onPressed: enabled && !_applying && !_session.comparing
+                                ? () => setState(() => _recording = true) : null,
+                            child: const Text('Record fullscreen'),
+                          ),
                           OutlinedButton(
                             onPressed: enabled ? () => _change(_session.reset) : null,
                             child: const Text('Reset to 0'),
@@ -334,3 +355,4 @@ class _AudioSyncCalibrationScreenState extends State<AudioSyncCalibrationScreen>
     );
   }
 }
+
