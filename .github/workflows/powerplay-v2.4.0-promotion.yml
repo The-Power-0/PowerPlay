@@ -19,22 +19,22 @@ concurrency:
 jobs:
   promote:
     if: >-
-      github.event.workflow_run.id == 51233888201 &&
+      github.event.workflow_run.id == 51234360995 &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_sha == '8517a74d6d96db576fa0716ae2b705f7cabf21eb' &&
+      github.event.workflow_run.head_sha == '2137377eb5194a51a70e88963f2241d06a46cb40' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      SOURCE_SHA: 8517a74d6d96db576fa0716ae2b705f7cabf21eb
+      SOURCE_SHA: 2137377eb5194a51a70e88963f2241d06a46cb40
     steps:
       - name: Verify and integrate the exact reviewed candidate
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$REPO/actions/runs/51233888201" | jq -e --arg sha "$SOURCE_SHA" '
+          gh api "repos/$REPO/actions/runs/51234360995" | jq -e --arg sha "$SOURCE_SHA" '
             .conclusion == "success" and .status == "completed" and
             .head_sha == $sha and .head_branch == "release/powerplay-v2.4.0-rc1" and
             .path == ".github/workflows/powerplay-release-candidate.yml"
@@ -56,4 +56,4 @@ jobs:
             exit 0
           fi
           gh workflow run powerplay-publish.yml --repo "$REPO" --ref main \
-            -f candidate_run_id=51233888201 -f release_version=2.4.0 -f confirm=PUBLISH_POWERPLAY
+            -f candidate_run_id=51234360995 -f release_version=2.4.0 -f confirm=PUBLISH_POWERPLAY
