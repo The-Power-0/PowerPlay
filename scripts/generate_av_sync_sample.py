@@ -6,7 +6,6 @@ import tempfile
 import wave
 from array import array
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
 
 FPS = 60
 WIDTH, HEIGHT = 960, 540
@@ -21,10 +20,12 @@ FREQUENCIES = (800, 1400)
 
 
 def font(size):
+    from PIL import ImageFont
     return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
 
 
 def build_background():
+    from PIL import Image, ImageDraw
     image = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))
     draw = ImageDraw.Draw(image)
     # Closed fiducial with a thick border and dark moat. Keep the signal in
@@ -37,6 +38,7 @@ def build_background():
 
 
 def frame(background, index):
+    from PIL import ImageDraw
     image = background.copy()
     draw = ImageDraw.Draw(image)
     if any(start <= index < start + PULSE_FRAMES for start in EVENT_FRAMES):
