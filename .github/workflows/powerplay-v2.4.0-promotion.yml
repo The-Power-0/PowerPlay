@@ -1,0 +1,59 @@
+# One-time promotion of the exact PowerPlay 2.4.0 candidate.
+# All signing, artifact and provenance verification remains in powerplay-publish.yml.
+name: Promote verified PowerPlay 2.4.0
+on:
+  workflow_run:
+    workflows: ["PowerPlay Fire TV Release Candidate"]
+    types: [completed]
+    branches: ["release/powerplay-v2.4.0-rc1"]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: powerplay-v2-4-0-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: >-
+      github.event.workflow_run.id == 51233888201 &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == '8517a74d6d96db576fa0716ae2b705f7cabf21eb' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SOURCE_SHA: 8517a74d6d96db576fa0716ae2b705f7cabf21eb
+    steps:
+      - name: Verify and integrate the exact reviewed candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/51233888201" | jq -e --arg sha "$SOURCE_SHA" '
+            .conclusion == "success" and .status == "completed" and
+            .head_sha == $sha and .head_branch == "release/powerplay-v2.4.0-rc1" and
+            .path == ".github/workflows/powerplay-release-candidate.yml"
+          '
+          PR_JSON="$(gh pr view 78 --repo "$REPO" --json headRefOid,baseRefName,state)"
+          echo "$PR_JSON" | jq -e --arg sha "$SOURCE_SHA" '
+            .headRefOid == $sha and .baseRefName == "main" and (.state == "OPEN" or .state == "MERGED")
+          '
+          if [[ "$(echo "$PR_JSON" | jq -r .state)" == "OPEN" ]]; then
+            gh pr merge 78 --repo "$REPO" --merge --match-head-commit "$SOURCE_SHA"
+          fi
+          gh pr view 78 --repo "$REPO" --json state --jq '.state' | grep -qx MERGED
+      - name: Request the existing verified publication workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view powerplay-v2.4.0 --repo "$REPO" >/dev/null 2>&1; then
+            echo "Already published; refusing duplicate promotion."
+            exit 0
+          fi
+          gh workflow run powerplay-publish.yml --repo "$REPO" --ref main \
+            -f candidate_run_id=51233888201 -f release_version=2.4.0 -f confirm=PUBLISH_POWERPLAY
