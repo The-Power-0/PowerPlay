@@ -65,7 +65,7 @@ A matching signing certificate permits an update in place. If Android reports `I
 | **Plex-first playback** | Movies and TV shows with Fire TV-focused navigation and ExoPlayer / Media3 playback. |
 | **PowerShuffle** | Per-show intelligent randomization with completion history, two skip choices, and automatic cycle rollover. |
 | **PowerLink** | Transfer the active episode, position and queue between paired Fire Sticks, with compatible HD/4K matching. |
-| **Audio calibration** | Continuous 60 fps timing ruler, sustained tone, live ±10/50 ms adjustment and saved-versus-tuned A/B comparison. Separate standard PCM and Pro Logic device offsets. |
+| **Audio calibration** | Automatic white-outline flash and coded dual-tone calibration via PowerLink, live ±10/50 ms adjustment and saved-versus-tuned A/B comparison. Separate standard PCM and Pro Logic device offsets. |
 | **Legacy surround** | Experimental opt-in Pro Logic I-compatible stereo Lt/Rt matrix for decodable multichannel PCM, with speaker tests and performance diagnostics. |
 | **Fire TV performance** | Tuning for startup, artwork loading, network activity, memory use and D-pad responsiveness. |
 | **Hardware-aware libraries** | Recognized 1080p-only devices hide libraries ending in `[4K]` by default; 4K-capable devices keep them visible even in a 1080p HDMI mode. |
@@ -141,26 +141,32 @@ PowerShuffle sessions also travel through PowerLink, preserving their cycle and 
 
 ## Audio & A/V synchronization
 
-### Calibrate lip sync with the timing ruler (2.2.1+)
+### Automatic lip sync calibration (2.4.0+)
 
 Use **Settings → Video Playback → Audio diagnostics → Audio/video synchronization test**. No internet connection, Plex server, microphone, or Home Assistant is required.
 
-A continuous gold marker moves across a scale marked in 100 ms intervals. The audio tone **starts at 0 ms and lasts 300 ms**; its end aligns with the right edge of the green area. You can follow the marker before, during and after the tone instead of trying to catch a momentary flash.
+PowerPlay 2.4.0 uses a thick white outline, a large flashing region, and a
+nonuniform sequence of synchronized two-tone pulses. Choose **Reset to 0** for
+a fresh measurement, then **Record fullscreen**. Film the entire outline and
+sound for 15–25 seconds at your normal seat. Standard 60 FPS is recommended.
+Use an unmodified MOV/MP4 (including real-time 120/240 FPS) rather than a baked-in
+slow-motion export.
 
-| What you hear | What to do |
-| --- | --- |
-| The tone starts before the marker crosses zero | Select **Later +50** or **Later +10** to delay the audio. |
-| The tone starts after the marker crosses zero | Select **Earlier −50** or **Earlier −10** to advance the audio. |
-| The tone starts at zero and ends at the green area's right edge | Use **Compare saved** to A/B check your improvement; return to tuned, then **Save calibration**. |
+With [PowerLink 1.2.0](https://github.com/The-Power-0/PowerLink/releases/tag/v1.2.0),
+open the A/V Calibration dashboard, select the paired TV, audio mode and exact
+preview delay, and upload the recording. Analysis is automatic; no ruler
+selection. Send the recommended preview, then select **Load PowerLink calibration**
+on the TV. Verify with a fresh recording before **Save calibration**.
+Back cancels an unsaved change. Compare saved/tuned remains available.
 
-1. Turn on the television, soundbar or receiver and select the sound/output mode you actually use. Keep the volume comfortable.
-2. Start with coarse 50 ms corrections, then refine with 10 ms steps. Watch at least two full sweeps after each change to allow playback to settle. For example, if the tone starts around +100 ms on the ruler, try **Earlier −50** twice.
-3. Compare the current tuning to the original saved offset without losing your work. **Reset to 0** previews zero; **Back** leaves the saved setting unchanged.
-4. Save when both ends of the tone line up as closely as you can perceive. Repeat on each Fire TV and for each audio mode that you use.
-
-Standard PCM and Pro Logic have separate device-local corrections (−1000 to +1000 ms). Toggle the Pro Logic playback setting before opening the calibration screen to tune the other mode. Per-title corrections remain separate and are added to the active device offset; reset old per-title corrections if they compensate for the same device latency.
-
-The 60 fps H.264 / 5.1 AAC sample plays through PowerPlay's real Media3 audio/video pipeline, including matrix processing when enabled. The marker is encoded with the tone rather than animated with a separate UI timer. No microphone or automatic measurement is used: the 10 ms adjustment step is not a claim of 10 ms perceptual or hardware accuracy. Other codecs, passthrough, HDR/refresh-rate modes and changes to the HDMI or sound system may introduce different latency. Verify with real dialogue after calibrating.
+Offline manual adjustments also work: if the chirp precedes the white flash,
+select **Later +50/+10**; if it follows the flash, select **Earlier −50/−10**.
+Standard PCM and Pro Logic retain independent device-local offsets (±1000 ms).
+Per-title corrections remain separate. The original 60 FPS H.264 / 5.1 AAC
+reference plays through Media3, including matrix processing when enabled.
+The estimated uncertainty is not a guarantee of absolute physical alignment;
+different HDR, refresh rates, audio codecs and receiver processing can change
+latency. Verify with real dialogue.
 
 ### Pro Logic I-compatible matrix surround (experimental)
 
@@ -206,7 +212,7 @@ PowerPlay targets **Fire OS 7/8** and uses **ExoPlayer / Media3**. PowerShuffle 
 | Release APK | Signed `armeabi-v7a` (32-bit ARM) |
 | Video | ExoPlayer / Media3 with bundled codec support; no MPV runtime in the Fire TV APK |
 | Audio | Decoded PCM, available passthrough, optional experimental Pro Logic I-compatible matrix |
-| Audio/video calibration | Local per-device and per-audio-mode timing offset; 60 fps timing ruler on 2.2.1+ |
+| Audio/video calibration | Local per-device and per-audio-mode timing offset; automatic optical reference on 2.4.0+ |
 | App ID | `com.power.powerplay` |
 | Deep link scheme | `powerplay://` |
 | PowerShuffle companion | PowerLink 0.3.0 or later in Home Assistant |
@@ -291,3 +297,4 @@ The project does not claim that every transitive native-dependency licensing, so
 *Pick a show. Press play. Let PowerPlay handle the rest.*
 
 </div>
+
